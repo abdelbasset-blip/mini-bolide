@@ -1,0 +1,86 @@
+"""Difficulty tests (solo mode). Usage: python3 tests/test_difficulty.py THREE_DIR
+THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb."""
+import mimetypes, pathlib, re, sys
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+THREE = pathlib.Path(sys.argv[1]).resolve()
+SRC = (ROOT / "index.html").read_text()
+
+JS = r"""
+window.H = {
+  start(sea){ document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); },
+  // one frame; obstacles are neutralised so that no hit changes the speed
+  step(keep){ __mb.give(3); for(const t of __mb.things) if(t!==keep && t.type!=='deco') t.done=true; __mb.update(1/60); },
+  until(sec){ while(__mb.s.runT<sec) this.step(); },
+  virus(){ // follow one virus from 70 m away until it reaches the car
+    __mb.fn.addVirus(__mb.s.traveled+70, Math.random()<.5?0:1);
+    const v=__mb.things[__mb.things.length-1], p=[];
+    for(let i=0;i<900;i++){ this.step(v); v.done=true; const s=__mb.s; p.push([(v.d-s.traveled)/s.speed, v.x]); if(s.traveled>=v.d) break; }
+    return p; },
+  boss(){ const seen=new Set(), out=[]; let n=0;
+    while(!__mb.boss && n++<9000) this.step();
+    while(__mb.boss && !__mb.boss.out && n++<9000){ this.step(); const t=__mb.s.runT;
+      for(const b of __mb.things) if(b.kind==='bomb' && !seen.has(b)){ seen.add(b); out.push([t,b.x,b.d]); } }
+    return out; }
+};
+"""
+
+def serve(route):
+    u = route.request.url
+    if u.startswith("http://game.test/"):
+        return route.fulfill(body=SRC, content_type="text/html")
+    m = re.search(r"three@[\d.]+/(.+?)(\?|$)", u)
+    if m and (THREE / m[1]).is_file():
+        f = THREE / m[1]
+        return route.fulfill(body=f.read_bytes(), content_type=mimetypes.guess_type(f.name)[0] or "text/javascript",
+                             headers={"Access-Control-Allow-Origin": "*"})
+    route.abort()
+
+def peak(path):  # fastest sideways move, m/s
+    return max(abs(b[1]-a[1])*60 for a, b in zip(path, path[1:]))
+
+results = []
+def check(name, ok, info=""):
+    results.append(ok); print("PASS" if ok else "FAIL", "|", name, "|", info)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
+        args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    pg = b.new_page(viewport={"width": 320, "height": 480}); pg.set_default_timeout(120000)
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.route("**/*", serve); pg.goto("http://game.test/")
+    pg.wait_for_function("window.__mb && !document.getElementById('play').disabled")
+    pg.evaluate(JS)
+
+    pg.evaluate("H.start(0)"); pg.evaluate("H.until(10)")
+    early = [pg.evaluate("H.virus()") for _ in range(4)]
+    sp = {}
+    for s in (60, 120, 240, 290, 400):
+        pg.evaluate("s=>H.until(s)", s); sp[s] = round(pg.evaluate("__mb.s.speed"), 1)
+    late = [pg.evaluate("H.virus()") for _ in range(10)]
+
+    check("speed keeps rising", sp[60] < sp[120] < sp[240] < sp[400], sp)
+    check("speed is clearly higher late, and capped", 28 <= sp[400] <= 34, sp[400])
+    e, l = max(map(peak, early)), sum(map(peak, late))/len(late)
+    check("late viruses move at least twice as fast", l >= 2*e, f"early {e:.1f} m/s, late {l:.1f} m/s")
+    spans = {tuple(round(x) for _, x in q[::20]) for q in late}
+    lanes = [len({round(x/1.6) for _, x in q}) for q in late]
+    check("late viruses can cross all three lanes", max(lanes) == 3, lanes)
+    check("late viruses do not repeat one path", len(spans) >= 8, f"{len(spans)}/10 different")
+    drift = max(max(x for t, x in q if t < .45)-min(x for t, x in q if t < .45) for q in late)
+    check("fair: a virus holds its place for the last 0.45 s", drift < .25, f"{drift:.2f} m")
+
+    gaps, worst = [], 0
+    for _ in range(3):
+        pg.evaluate("H.start(3)"); bombs = pg.evaluate("H.boss()")
+        ts = sorted({round(t, 2) for t, _, _ in bombs}); gaps += [b-a for a, b in zip(ts, ts[1:])]
+        for t, _, d in bombs:
+            worst = max(worst, len({x for _, x, e in bombs if abs(e-d) < 6}))
+    rhythm = {round(g/.25) for g in gaps}
+    check("final boss: irregular rhythm", len(rhythm) >= 4, sorted(rhythm))
+    check("fair: final boss always leaves one lane free", worst <= 2, f"{worst} lanes blocked at most")
+    check("race with friends is unchanged", "racePace=d=>15+Math.min(9,d*.005)" in SRC)
+    check("no script errors", not errs, errs[:2])
+    b.close()
+sys.exit(0 if all(results) else 1)
