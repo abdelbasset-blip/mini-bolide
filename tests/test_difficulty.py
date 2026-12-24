@@ -1,6 +1,7 @@
-"""Difficulty tests (solo mode). Usage: python3 tests/test_difficulty.py THREE_DIR
-THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb."""
-import mimetypes, pathlib, re, sys
+"""Solo mode tests: difficulty, saving, GPU memory. Usage: python3 tests/test_difficulty.py THREE_DIR
+THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
+Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
+import mimetypes, os, pathlib, re, shutil, sys
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -12,6 +13,7 @@ window.H = {
   start(sea){ document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); },
   // one frame; obstacles are neutralised so that no hit changes the speed
   step(keep){ __mb.give(3); for(const t of __mb.things) if(t!==keep && t.type!=='deco') t.done=true; __mb.update(1/60); },
+  collect(){ __mb.give(3); for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); },
   until(sec){ while(__mb.s.runT<sec) this.step(); },
   virus(){ // follow one virus from 70 m away until it reaches the car
     __mb.fn.addVirus(__mb.s.traveled+70, Math.random()<.5?0:1);
@@ -45,7 +47,7 @@ def check(name, ok, info=""):
     results.append(ok); print("PASS" if ok else "FAIL", "|", name, "|", info)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or shutil.which("google-chrome"),
         args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     pg = b.new_page(viewport={"width": 320, "height": 480}); pg.set_default_timeout(120000)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -81,6 +83,22 @@ with sync_playwright() as p:
     check("final boss: irregular rhythm", len(rhythm) >= 4, sorted(rhythm))
     check("fair: final boss always leaves one lane free", worst <= 2, f"{worst} lanes blocked at most")
     check("race with friends is unchanged", "racePace=d=>15+Math.min(9,d*.005)" in SRC)
+
+    q = pg.evaluate("""()=>{ H.start(0);
+      for(let i=0;i<1800;i++){ const k=__mb.things.find(t=>t.type==='ticket'&&t.d>__mb.s.traveled+1);
+        if(k) __mb.move(Math.sign(Math.round(k.x/1.6)+1-__mb.s.lane)); H.collect(); }
+      const n=k=>+localStorage.getItem('mb2_'+k)||0, b0=n('bank'), s={...__mb.s};
+      document.getElementById('pauseB').click(); document.getElementById('quit').click();
+      const b1=n('bank'), rec=n('best');
+      document.getElementById('gar').click(); document.getElementById('gBack').click();
+      return {tickets:s.tickets, gain:b1-b0, again:n('bank')-b1, score:s.score, rec}; }""")
+    check("Menu from pause keeps tickets and record", q["tickets"] > 0 and q["gain"] == q["tickets"] and q["rec"] == q["score"], q)
+    check("tickets are banked only once", q["again"] == 0, q["again"])
+
+    g = pg.evaluate("""()=>{ H.start(0); const n=()=>{__mb.draw(); return __mb.info.memory.geometries;}, f=__mb.fn;
+      const fill=()=>{ const d=__mb.s.traveled; for(let i=0;i<10;i++){ f.addWall(d+9+i,[1]); f.addGap(d+9+i); } };
+      fill(); const a=n(); for(let i=0;i<5;i++) fill(); return [a,n()]; }""")
+    check("walls and gaps reuse their geometry", g[1] - g[0] <= 2, g)
     check("no script errors", not errs, errs[:2])
     b.close()
 sys.exit(0 if all(results) else 1)

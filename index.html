@@ -506,6 +506,8 @@ const OB={
  cable:J([-1,1].flatMap(s=>[P(cyl(.13,.13,1.5,10),0x1d6fe0,s*.5,.12,s*1.8,1.57),P(box(.34,.26,.45),0xdfe9f2,s*.5,.14,s*1.15)])),
  ramp:(()=>{const g=box(1.4,.75,3);g.translate(0,.375,0);const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getZ(i)>0)p.setY(i,.02);g.computeVertexNormals();return g;})(),
  pad:new THREE.PlaneGeometry(1.3,2.6).rotateX(-Math.PI/2),scr:new THREE.PlaneGeometry(.84,.58),ticket:rbox(.56,.38,.06,.03),
+ // géométries partagées : ne pas en créer à chaque apparition (fuite de mémoire GPU)
+ fwLab:new THREE.PlaneGeometry(1.45,.272),water:new THREE.PlaneGeometry(ROAD_HALF*2,2.4).rotateX(-Math.PI/2),curb:box(ROAD_HALF*2,.08,.25),shot:sph(.28,12,8),gate:new THREE.PlaneGeometry(6.9,1.08),
 };
 // badges de bonus dessinés
 const badge=(bg,draw)=>new THREE.SpriteMaterial({map:tex(128,128,(g)=>{g.fillStyle='#fff';g.beginPath();g.arc(64,64,62,0,7);g.fill();g.fillStyle=bg;g.beginPath();g.arc(64,64,53,0,7);g.fill();g.fillStyle=g.strokeStyle='#fff';g.lineWidth=9;g.lineCap=g.lineJoin='round';draw(g);})});
@@ -534,12 +536,12 @@ function addBlock(d,l){const k=pick(['monitor','monitor','printer','server']);co
 const wallG={};
 function addWall(d,ls){const x0=LANES[Math.min(...ls)]-.75,x1=LANES[Math.max(...ls)]+.75,w=x1-x0,n=Math.round(w);
  if(!wallG[n]){const g=box(w,.55,.5),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*w/1.4);wallG[n]=g;}
- const o=new THREE.Group(),b=mk(wallG[n],M.brick,1);b.position.y=.275;o.add(b);const p=mk(new THREE.PlaneGeometry(1.45,.272),M.fw);p.position.set(0,.29,.256);o.add(p);
+ const o=new THREE.Group(),b=mk(wallG[n],M.brick,1);b.position.y=.275;o.add(b);const p=mk(OB.fwLab,M.fw);p.position.set(0,.29,.256);o.add(p);
  const fl=[];for(let i=0;i<ls.length;i++){const f=mk(OB.flames,M.glow);f.position.set((i-(ls.length-1)/2)*1.6,.55,0);o.add(f);fl.push(f);}
  o.position.x=(x0+x1)/2;addThing(o,d,{type:'block',kind:'wall',x:(x0+x1)/2,hw:w/2,h:.55,hd:.25,fl});}
 function addVirus(d,a){const o=new THREE.Group(),b=mk(OB.virus,M.obj,1);o.add(b,mk(OB.eyes,M.obj));o.position.y=.55;const mid=(LANES[a]+LANES[a+1])/2;
  addThing(o,d,{type:'block',kind:'virus',x:mid,mid,ph:rnd(0,6),w:0,wild:!multi&&Math.random()<heat()*1.4-.1,tx:LANES[a],hop:0,back:null,ball:b,hw:.32,h:.95,hd:.3});}
-function addGap(d){const o=new THREE.Group(),w=mk(new THREE.PlaneGeometry(ROAD_HALF*2,2.4).rotateX(-Math.PI/2),M.water);w.position.y=.014;o.add(w,mk(OB.cable,M.obj,1));for(const z of [-1.3,1.3]){const c=mk(box(ROAD_HALF*2,.08,.25),M.brick);c.position.set(0,.04,z);o.add(c);}addThing(o,d,{type:'gap',kind:'gap',hd:1.05});}
+function addGap(d){const o=new THREE.Group(),w=mk(OB.water,M.water);w.position.y=.014;o.add(w,mk(OB.cable,M.obj,1));for(const z of [-1.3,1.3]){const c=mk(OB.curb,M.brick);c.position.set(0,.04,z);o.add(c);}addThing(o,d,{type:'gap',kind:'gap',hd:1.05});}
 function addRamp(d,l){const o=mk(OB.ramp,M.ramp,1);o.position.x=LANES[l];addThing(o,d,{type:'ramp',x:LANES[l]});}
 function addPad(d,l){const o=mk(OB.pad,M.fib);o.position.set(LANES[l],.02,0);addThing(o,d,{type:'pad',x:LANES[l]});}
 function addTicket(d,l,y=.55,sky=0){const o=mk(OB.ticket,M.ticket);o.position.set(LANES[l],y,0);o.rotation.y=d*.3;addThing(o,d,{type:'ticket',x:LANES[l],y,sky});}
@@ -564,7 +566,7 @@ function spawnScenery(){
  while(propN<traveled+VIEW){const o=mk(SEA_PROP[curSeasonAhead(propN)],M.deco,1),s=pick([-1,1]);o.position.set(s*(ROAD_HALF+rnd(.45,.7)),SIDE_Y-.03,0);o.rotation.y=rnd(-.5,.5);o.scale.setScalar(rnd(.7,1));addThing(o,propN,{type:'deco'});propN+=rnd(3.5,8);}
  while(chunkN<traveled+VIEW-6){const g=new THREE.Mesh(pick(grassG),M.grass);g.receiveShadow=true;addThing(g,chunkN,{type:'deco'});const q=LITTER[curSeasonAhead(chunkN)];if(q)addThing(mk(q,M.litter),chunkN,{type:'deco'});chunkN+=12;}
  while(cableN<traveled+VIEW){if(zoneAt(cableN)===1)addThing(mk(pick(cableGeos),M.deco),cableN,{type:'deco'});cableN+=rnd(8,14);}
- while(gateN<traveled+VIEW){const g=new THREE.Group(),z=zoneAt(gateN+1);g.add(mk(gateGeo,M.deco,1));const b=mk(new THREE.PlaneGeometry(6.9,1.08),M.gate[z]);b.position.set(0,6.4,.24);g.add(b);addThing(g,gateN,{type:'deco'});gateN=(Math.floor((gateN+1)/ZONE_LEN)+1)*ZONE_LEN;}}
+ while(gateN<traveled+VIEW){const g=new THREE.Group(),z=zoneAt(gateN+1);g.add(mk(gateGeo,M.deco,1));const b=mk(OB.gate,M.gate[z]);b.position.set(0,6.4,.24);g.add(b);addThing(g,gateN,{type:'deco'});gateN=(Math.floor((gateN+1)/ZONE_LEN)+1)*ZONE_LEN;}}
 function clearWorld(){for(const t of things)scene.remove(t.obj);things=[];for(const p of parts)p.m.visible=false;}
 
 /* ---------- particules : poussière + météo ---------- */
@@ -633,13 +635,15 @@ function hit(th){
  if(lives<=0){state='crash';crashT=0;boostT=0;vy=5;}
  else{inv=2;speed*=multi?.25:.55;vy=7;boostT=0;say(NAMES[why],multi?'Tu perds du temps':lives===1?'Dernier disque !':'Disque perdu',1.3);}}
 function knock(th){th.done=true;th.fly=[rnd(-5,5)+(th.x-cp.x)*4,rnd(6,9),-speed*1.3-6];}
-function gameOver(){state='over';const s=score(),rec=s>best;if(rec){best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore();}
- bank+=tickets-banked;banked=tickets;store.set('bank',bank);
+// tickets gagnés -> banque, et record (solo seulement) ; renvoie true si nouveau record
+function saveRun(){const s=score(),rec=!multi&&s>best;if(rec){best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore().catch(()=>{});}
+ bank+=tickets-banked;banked=tickets;store.set('bank',bank);return rec;}
+function gameOver(){state='over';const s=score(),rec=saveRun();
  $('why').textContent=NAMES[why];$('oSea').textContent=`Arrivé en ${SEASONS[season].name.toLowerCase()}${T>=YEAR?', année '+(Math.floor(T/YEAR)+1):''}`;$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=rec?'Nouveau record !':'Record : '+best;
  const c=30*2**restores;$('restore').textContent=`Restaurer le backup (${c} tickets)`;$('restore').disabled=tickets<c;show('over');}
 function restore(){const c=30*2**restores;if(tickets<c)return;tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say('Backup restauré','',1.5);chime();}
 function setPause(p){$('resume').textContent=multi?'Reprendre (la course continue !)':'Reprendre';if(p&&state==='play'){state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
-function toMenu(){leaveSalon();resetWorld(startSea);state='menu';show('start');}
+function toMenu(){if(state==='pause')saveRun();leaveSalon();resetWorld(startSea);state='menu';show('start');}
 /* portail */
 function openPortal(){const n=(season+1)%4;portal={d:multi?multi.nextP:traveled+VIEW+4,n};if(multi)multi.nextP+=LEG;for(const m of seasonals)if(m.tints)m.u.tB.value.copy(m.tints[n]);U.uSnowB.value=SEASONS[n].snow;U.uWave.value.copy(WAVE_COL[n]);
  const c=new THREE.Color(PCOL[n]);portG.children[0].material.color.copy(c).multiplyScalar(2.6);portG.children[1].material.uniforms.c.value.copy(c);portG.children[2].material.map=signTex[n];portG.children[2].material.needsUpdate=true;portG.visible=true;
@@ -837,7 +841,7 @@ function update(dt,real=dt){
   if(!play||th.done)continue;const dz=Math.abs(z),dx=Math.abs((th.x||0)-cp.x);
   if(th.type==='ticket'){let y=th.y+Math.sin(t*4+th.d)*.05;if(wifiT>0&&z>-11&&z<1){const k=Math.min(1,dt*9);th.x+=(cp.x-th.x)*k;th.y+=(cp.y+.4-th.y)*k;}o.position.x=th.x;o.position.y=y+(th.sky?Math.max(0,-z-20)*.3:0);
    if(dz<.8&&dx<.75&&Math.abs(th.y-cp.y-.4)<.9){th.done=true;scene.remove(o);things.splice(i,1);tickets+=carId===4?2:1;streak++;if(multi&&++multi.nitro>=15){multi.nitro=0;boostT=2.6;say('Turbo !','15 tickets résolus',1.1);}bonus+=10*mult();count('ticket');tone(700+Math.min(12,streak%20)*45,.09,'triangle',.13);puff(th.x,th.y,0,0xffe070,0,1,0,.35,.3,1.2,.9);}continue;}
-  if(th.type==='key'){if(dz<1&&dx<.85&&cp.y<1.7){th.done=true;scene.remove(o);things.splice(i,1);tone(900,.2,'square',.12,1500);if(boss&&!boss.out){const m=new THREE.Mesh(sph(.28,12,8),M.shot);scene.add(m);boss.shots.push({m,a:new THREE.Vector3(cp.x,.8,0),k:0});}}continue;}
+  if(th.type==='key'){if(dz<1&&dx<.85&&cp.y<1.7){th.done=true;scene.remove(o);things.splice(i,1);tone(900,.2,'square',.12,1500);if(boss&&!boss.out){const m=new THREE.Mesh(OB.shot,M.shot);scene.add(m);boss.shots.push({m,a:new THREE.Vector3(cp.x,.8,0),k:0});}}continue;}
   if(th.type==='power'){o.position.y=th.y+Math.sin(t*4)*.1;if(dz<1&&dx<.9&&cp.y<1.6){th.done=true;scene.remove(o);things.splice(i,1);chime();bonus+=30;if(th.k==='shield'){shield=true;say('Antivirus activé','Encaisse le prochain choc',1.4);}else if(th.k==='atk'){multi.a++;say('DDoS envoyé','Tes adversaires ralentissent',1.4);}else if(th.k==='wifi'){wifiT=carId===1?16:9;say('Wi-Fi renforcé','Les tickets viennent à toi',1.4);}else{lives=Math.min(maxLives(),lives+1);say('Backup récupéré','+1 disque',1.4);}}continue;}
   if(th.type==='ramp'){if(z>-.3&&z<1.4&&dx<.75&&cp.y<.3){vy=13.5;cp.y=.06;th.done=true;bonus+=25;count('ramp');tone(200,.4,'square',.07,900);}continue;}
   if(th.type==='pad'){if(dz<1.4&&dx<.75&&cp.y<.1){boostT=carId===3?4:2.6;th.done=true;bonus+=15;count('pad');tone(180,.6,'sawtooth',.12,1100);buzz(30);}continue;}
