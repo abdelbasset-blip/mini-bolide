@@ -522,7 +522,7 @@ const PW={
 let things=[],parts=[],state='menu',traveled=0,speed=8,vy=0,lane=1,boostT=0,crashT=0,why='',shake=0,inv=0,flash=0;
 let T=0,runT=0,season=0,cineT=0,shield=false,wifiT=0,lives=3,tickets=0,streak=0,bonus=0,dist=0,restores=0,rowN=0;
 let nextRow=0,decoIn=0,decoOut=0,propN=0,cableN=0,gateN=0,chunkN=0,decoI=0,dustT=0,curZone=0,ledT=0,startSea=0,stats={},mission=null,misN=0,misWait=0;
-let portal=null,boss=null,bossDone=false,patch=null,patchNext=40,flA=0,bank=+store.get('bank',0)||0,banked=0,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
+let portal=null,boss=null,bossDone=false,patch=null,patchNext=40,flA=0,bank=+store.get('bank',0)||0,banked=0,newRec=false,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
 let multi=null,ddos=0;const RACE=2400,LEG=600,racePace=d=>15+Math.min(9,d*.005);
 const maxLives=()=>carId===2?4:3,LEN=SEASONS.map((q,i)=>(i<3?SEASONS[i+1].start:YEAR)-q.start),timeLeft=()=>endT-T;let endT=180;
 let best=+store.get('best',0)||0,muted=store.get('mute','0')==='1';
@@ -624,7 +624,7 @@ function virusMove(th,dt,z){const h=heat(),ttc=-z/Math.max(8,speed);if(ttc<.5)re
  const m=(4+h*5)*dt;th.x+=Math.max(-m,Math.min(m,th.tx-th.x));}
 function resetWorld(sea){clearWorld();season=sea;T=SEASONS[sea].start;endT=T+LEN[sea];runT=0;cineT=0;portal=null;portG.visible=false;endBoss();bossDone=false;patch=null;patchNext=40;flA=0;setSeasonNow(sea);traveled=0;decoIn=decoOut=propN=cableN=chunkN=-10;gateN=ZONE_LEN;for(let i=0;i<WN;i++)wxReset(i,true);spawnScenery();
  cp.set(0,0,0);car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);car.visible=true;lane=1;vy=0;boostT=0;wifiT=0;shield=false;inv=0;speed=8;}
-function startRun(){audio();multi=null;$('mission').hidden=false;resetWorld(startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
+function startRun(){audio();multi=null;newRec=false;$('mission').hidden=false;resetWorld(startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
 const NAMES={monitor:'Erreur critique',printer:'Bourrage papier',server:'Serveur en panne',wall:'Bloqué par le firewall',virus:'Poste infecté',gap:'Coupure réseau',bomb:'Fichiers chiffrés'};
 function hit(th){
  if(th.type==='block'&&(boostT>0||shield)){knock(th);if(boostT<=0){shield=false;inv=1;say('Antivirus utilisé','',1.2);}bonus+=20;noise(1800,.35);return;}
@@ -635,11 +635,11 @@ function hit(th){
  if(lives<=0){state='crash';crashT=0;boostT=0;vy=5;}
  else{inv=2;speed*=multi?.25:.55;vy=7;boostT=0;say(NAMES[why],multi?'Tu perds du temps':lives===1?'Dernier disque !':'Disque perdu',1.3);}}
 function knock(th){th.done=true;th.fly=[rnd(-5,5)+(th.x-cp.x)*4,rnd(6,9),-speed*1.3-6];}
-// tickets gagnés -> banque, et record (solo seulement) ; renvoie true si nouveau record
-function saveRun(){const s=score(),rec=!multi&&s>best;if(rec){best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore().catch(()=>{});}
- bank+=tickets-banked;banked=tickets;store.set('bank',bank);return rec;}
-function gameOver(){state='over';const s=score(),rec=saveRun();
- $('why').textContent=NAMES[why];$('oSea').textContent=`Arrivé en ${SEASONS[season].name.toLowerCase()}${T>=YEAR?', année '+(Math.floor(T/YEAR)+1):''}`;$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=rec?'Nouveau record !':'Record : '+best;
+// tickets gagnés -> banque, et record (solo seulement) ; peut être appelée plusieurs fois par partie
+function saveRun(){const s=score();if(!multi&&s>best){newRec=true;best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore().catch(()=>{});}
+ bank+=tickets-banked;banked=tickets;store.set('bank',bank);}
+function gameOver(){state='over';saveRun();const s=score();
+ $('why').textContent=NAMES[why];$('oSea').textContent=`Arrivé en ${SEASONS[season].name.toLowerCase()}${T>=YEAR?', année '+(Math.floor(T/YEAR)+1):''}`;$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=newRec?'Nouveau record !':'Record : '+best;
  const c=30*2**restores;$('restore').textContent=`Restaurer le backup (${c} tickets)`;$('restore').disabled=tickets<c;show('over');}
 function restore(){const c=30*2**restores;if(tickets<c)return;tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say('Backup restauré','',1.5);chime();}
 function setPause(p){$('resume').textContent=multi?'Reprendre (la course continue !)':'Reprendre';if(p&&state==='play'){state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
@@ -666,7 +666,7 @@ function bossUpdate(dt,play){const b=boss;b.t+=dt;b.hurt=Math.max(0,b.hurt-dt);
  b.z+=(-Math.max(21,cruise()*.9)-b.z)*Math.min(1,dt*2);b.x+=(b.tx-b.x)*Math.min(1,dt*3.5);b.o.position.set(b.x+Math.sin(b.hurt*60)*b.hurt*.6,3.5+Math.sin(b.t*2)*.3,b.z);b.o.rotation.y=Math.sin(b.t*1.3)*.25;b.orb.rotation.y+=dt*(b.mad?6:2.2);
  if(play){b.atk-=dt;if(b.atk<=0){const l=pick([0,1,2].filter(x=>season<3||x!==b.lane));b.lane=l;b.tx=LANES[l];const two=b.n>1?[l,pick([0,1,2].filter(x=>x!==l))]:[l];[b.atk,b.n]=bossNext(b);for(const q of two){const o=mk(OB.bomb,M.obj,1);o.position.set(b.x,3,0);addThing(o,traveled-b.z,{type:'block',kind:'bomb',x:LANES[q],hw:.42,h:.8,hd:.32,bx:b.x,z0:-b.z});}tone(420,.18,'square',.07,140);}
   b.key-=dt;if(b.key<=0){b.key=b.mad?2.4:2.9;const o=mk(OB.key,M.lightsKey,1);const l=ri(3);o.position.x=LANES[l];o.scale.setScalar(1.5);addThing(o,traveled+Math.max(36,cruise()*1.5),{type:'key',x:LANES[l],y:.8});}
-  if(timeLeft()<BOSS_OUT){const k=Math.min(10,tickets);tickets-=k;banked=Math.min(banked,tickets);b.out=1.2;say(BOSSES[season][0]+' s’échappe',k?`Il chiffre ${k} tickets`:'',1.8);}}
+  if(timeLeft()<BOSS_OUT){const k=Math.min(10,tickets);tickets-=k;if(banked>tickets){bank-=banked-tickets;banked=tickets;}b.out=1.2;say(BOSSES[season][0]+' s’échappe',k?`Il chiffre ${k} tickets`:'',1.8);}}
  for(let i=b.shots.length-1;i>=0;i--){const q=b.shots[i];q.k+=dt*2.4;q.m.position.lerpVectors(q.a,b.o.position,Math.min(1,q.k));q.m.position.y+=Math.sin(Math.min(1,q.k)*3.14)*1.5;if(q.k>=1){scene.remove(q.m);b.shots.splice(i,1);b.hp--;b.hurt=.5;bossBar();if(season===3&&!b.mad&&b.hp>0&&b.hp<=b.max/2){b.mad=true;say('Ransomware en colère !','Ses attaques accélèrent',1.8);tone(90,.7,'sawtooth',.25,45);}shake=.25;noise(1200,.5);for(let j=0;j<8;j++)puff(b.o.position.x+rnd(-1,1),b.o.position.y+rnd(-1,1),b.z+1,0xffd23f,rnd(-4,4),rnd(-1,4),2,.7,.5,1.8,.9);
   if(b.hp<=0){b.out=1.1;b.win=1;const g=400+season*200;bonus+=g;tickets+=15;say(BOSSES[season][0]+' neutralisé !',`+${g} points, +15 tickets`,2.6);chime();buzz(150);for(const t of things)if(t.kind==='bomb'&&!t.done)knock(t);b.shots.forEach(x=>scene.remove(x.m));b.shots=[];for(let j=0;j<24;j++)puff(b.o.position.x,b.o.position.y,b.z,pick([0xffd23f,0xff6a10,0xffffff]),rnd(-7,7),rnd(-3,8),rnd(-3,6),1.1,.6,2.6,.95);return;}}}}
 
@@ -686,7 +686,7 @@ cv.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;if(dn&&!mv&&perfo
 const muteTxt=()=>$('mute').textContent='Son : '+(muted?'coupé':'activé');muteTxt();
 $('play').onclick=$('again').onclick=startRun;$('restore').onclick=restore;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
 $('mute').onclick=()=>{muted=!muted;store.set('mute',muted?'1':'0');if(AC)mast.gain.value=muted?0:.5;muteTxt();};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;setPause(true);if(state==='pause'||state==='crash')saveRun();});
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
 [...$('seaSel').children].forEach((b,i)=>b.onclick=()=>{startSea=i;press($('seaSel'),i);resetWorld(i);});
 COLORS.forEach(([n,h],i)=>{const b=document.createElement('button'),s=document.createElement('i');b.setAttribute('aria-label',n);s.style.background='#'+h.toString(16).padStart(6,'0');b.append(s);b.onclick=()=>{paint.color.setHex(h);press($('colSel'),i);store.set('col',i);};$('colSel').append(b);});
@@ -742,7 +742,7 @@ async function enter(code){audio();const n=$('sNick').value.trim().slice(0,14);i
 function leaveSalon(){if(salon){const q=salon;salon=null;q.room.leave().catch(()=>{});if(lobby)lobby.presence({salon:null}).catch(()=>{});}multi=null;cd=0;for(const g of ghosts.values())scene.remove(g.o);ghosts.clear();$('mission').hidden=false;}
 function setReady(v){if(!salon)return;salon.ready=v;salon.room.presence({r:v,c:carId,k:colIdx()}).catch(()=>{});$('sReady').textContent=v?'En attente des autres…':'Prêt';}
 function startRace(go){salon.ready=false;salon.race=go.id;multi={rng:seeded(go.seed),nextP:LEG,lead:0,a:0,nitro:0,done:0};
- resetWorld(0);R=Math.random;ddos=0;tickets=streak=bonus=dist=restores=rowN=0;banked=0;stats={};mission=null;nextRow=45;curZone=0;speed=0;
+ resetWorld(0);R=Math.random;ddos=0;tickets=streak=bonus=dist=restores=rowN=0;banked=0;lives=maxLives();stats={};mission=null;nextRow=45;curZone=0;speed=0;
  salon.room.presence({r:false,s:go.id,d:0,x:0,y:0,v:0,f:0,a:0}).catch(()=>{});salon.seen.clear();$('mission').hidden=false;$('mission').classList.remove('done');
  state='count';cd=3.6;show(null);raceHud();}
 function finishRace(){if(multi.done)return;multi.done=runT;state='over';salon.room.presence({d:RACE,f:runT,v:0}).catch(()=>{});bank+=tickets-banked;banked=tickets;store.set('bank',bank);chime();buzz(100);show('res');results();}

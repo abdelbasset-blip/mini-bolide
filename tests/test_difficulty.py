@@ -1,4 +1,4 @@
-"""Solo mode tests: difficulty, saving, GPU memory. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -99,6 +99,39 @@ with sync_playwright() as p:
       const fill=()=>{ const d=__mb.s.traveled; for(let i=0;i<10;i++){ f.addWall(d+9+i,[1]); f.addGap(d+9+i); } };
       fill(); const a=n(); for(let i=0;i<5;i++) fill(); return [a,n()]; }""")
     check("walls and gaps reuse their geometry", g[1] - g[0] <= 2, g)
+
+    h = pg.evaluate("""()=>{ localStorage.removeItem('mb2_best'); const n=k=>+localStorage.getItem('mb2_'+k)||0, $=i=>document.getElementById(i);
+      const hide=()=>{ Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; };
+      const play=k=>{ for(let i=0;i<k;i++){ const q=__mb.things.find(t=>t.type==='ticket'&&t.d>__mb.s.traveled+1);
+        if(q) __mb.move(Math.sign(Math.round(q.x/1.6)+1-__mb.s.lane)); H.collect(); } };
+      H.start(0); play(1800); const b0=n('bank'), a={...__mb.s}; hide(); hide();
+      const o={state:__mb.s.state, tickets:a.tickets, gain:n('bank')-b0, score:a.score, rec:n('best')};
+      $('resume').click(); play(300); __mb.give(1); let i=0;
+      __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over' && i++<2000) __mb.update(1/60);
+      return {...o, end:__mb.s.state, total:__mb.s.tickets, totalGain:n('bank')-b0, label:$('oBest').textContent}; }""")
+    check("hidden page saves the run once", h["tickets"] > 0 and h["gain"] == h["tickets"] and h["state"] == "pause", h)
+    check("resuming after that counts no ticket twice", h["end"] == "over" and h["totalGain"] == h["total"], [h["totalGain"], h["total"]])
+
+    t = pg.evaluate("""()=>{ H.start(0); const n=()=>+localStorage.getItem('mb2_bank')||0, b0=n(), $=i=>document.getElementById(i);
+      for(let i=0;i<9000&&!__mb.boss;i++) H.collect();
+      $('pauseB').click(); Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; $('resume').click();
+      const saved=n()-b0;
+      for(let i=0;i<3000&&__mb.boss;i++){ for(const k of __mb.things) if(k.type==='key'||k.type==='ticket') k.done=true; H.collect(); }
+      const left=__mb.s.tickets; $('pauseB').click(); $('quit').click(); return {saved, left, gain:n()-b0}; }""")
+    check("tickets stolen by a boss leave the bank too", t["left"] < t["saved"] and t["gain"] == t["left"], t)
+
+    # friends race with a fake realtime channel, right after a solo game over (0 disks left)
+    m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
+      window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
+      H.start(0); __mb.give(0); $('pauseB').click(); $('quit').click();
+      $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300);
+      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:0,r:true,d:0,...x}}});
+      send({}); $('sReady').click(); await w(50); send({go:{id:'g1',seed:5}});
+      let i=0; while(__mb.s.state!=='play' && i++<600) __mb.update(1/60);
+      const start=__mb.s.state; __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); const sp=__mb.s.speed; let low=sp;
+      for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
+      return {start, hit:low<sp*.6, state:__mb.s.state}; }""")
+    check("a hit in a friends race never ends it", m == {"start": "play", "hit": True, "state": "play"}, m)
     check("no script errors", not errs, errs[:2])
     b.close()
 sys.exit(0 if all(results) else 1)
