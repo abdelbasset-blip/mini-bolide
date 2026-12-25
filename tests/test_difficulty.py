@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -135,6 +135,28 @@ with sync_playwright() as p:
       return {silent, keys:Object.keys(sub).sort().join(), uuid:/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sub.p_id), score:sub.p_score===+localStorage.getItem('mb2_best'), li, err}; }""")
     check("leaderboard: sends only on request, shows own place", lb["silent"] == 0 and lb["uuid"] and lb["score"]
           and lb["keys"] == "p_car,p_id,p_name,p_score,p_season,p_up" and lb["li"] == [["1", "", 1], ["42", "me", 1]] and "impossible" in lb["err"], lb)
+
+    # daily challenge: a good player and a bad one on a slower phone meet the same obstacles
+    D = """([day,fps,hits,sec])=>{ const real=Date.prototype.toISOString; Date.prototype.toISOString=()=>day+'T12:00:00.000Z'; __mb.startDaily(); Date.prototype.toISOString=real; __mb.manual();
+      const seen=new WeakSet(), rows={}, boss=[], keys=[], mis=[]; let i=0;
+      while(__mb.s.runT<sec && i++<sec*fps*2){ __mb.give(3); const m=document.getElementById('mission').textContent.split('(')[0]; if(/^Ticket #\\d+ :/.test(m)&&m!==mis[mis.length-1]) mis.push(m);
+        for(const t of __mb.things){ if(!seen.has(t)&&!['deco','ticket'].includes(t.type)){ seen.add(t);
+            (t.kind==='bomb'?boss:t.type==='key'?keys:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
+          if(!(hits&&i%900<120) && (t.type==='block'||t.type==='gap')) t.done=true; }
+        if(i%50===0) __mb.move(i%100?1:-1); __mb.update(1/fps); }
+      const o={rows,boss,keys,mis,season:__mb.s.season}; document.getElementById('pauseB').click(); document.getElementById('quit').click(); return o; }"""
+    A, B, C = (pg.evaluate(D, a) for a in (["2026-12-26", 60, False, 215], ["2026-12-26", 40, True, 215], ["2026-12-27", 60, False, 30]))
+    same = {k: [min(len(A[k]), len(B[k])), sum(x != y for x, y in zip(A[k], B[k]))] for k in ("boss", "keys", "mis")}
+    both = A["rows"].keys() & B["rows"].keys(); same["rows"] = [len(both), sum(A["rows"][k] != B["rows"][k] for k in both)]
+    check("daily challenge: same course for everyone", same["rows"][0] > 100 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
+    check("daily challenge: another day, another course", sum(A["rows"].get(k) == v for k, v in C["rows"].items()) < len(C["rows"])/2, [A["rows"]["row0.0"], C["rows"]["row0.0"]])
+    d = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), n=k=>localStorage.getItem('mb2_'+k);
+      localStorage.setItem('mb2_cars','0,2'); const best=n('best'); __mb.car(2); $('day').click(); let i=0;
+      for(;i<300;i++) H.collect(); __mb.give(1); __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over'&&i++<2000) __mb.update(1/60);
+      const o={end:__mb.s.state, saved:JSON.parse(n('daily')).score===__mb.s.score||$('oBest').textContent, generalSame:n('best')===best, restore:$('restore').offsetParent!==null, board:$('oDay').offsetParent!==null};
+      $('menuB').click(); H.start(0); __mb.give(1); for(i=0;i<60;i++) __mb.update(1/60); __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over'&&i++<2000) __mb.update(1/60);
+      o.soloRestore=$('restore').offsetParent!==null; o.soloBoard=$('oDay').offsetParent!==null; $('menuB').click(); return o; }""")
+    check("daily challenge: own record, no paid restore", d["end"] == "over" and d["generalSame"] and not d["restore"] and d["board"] and d["soloRestore"] and not d["soloBoard"], d)
 
     # languages: every text passed to tr() has a translation with the same {placeholders}
     keys = set(re.findall(r"tr\('([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}

@@ -9,7 +9,7 @@ const DICT={
 "Glisser ↓":["اسحب للأسفل","Swipe ↓"],"retomber vite":["النزول بسرعة","drop fast"],
 "Clavier":["لوحة المفاتيح","Keyboard"],"flèches, Espace, P = pause":["الأسهم، المسافة، P للتوقف","arrows, Space, P = pause"],
 "Chargement…":["جارٍ التحميل…","Loading…"],"Connexion trop lente…":["الاتصال بطيء جدًا…","Connection too slow…"],
-"Jouer":["العب","Play"],"Garage":["المرآب","Garage"],"Classement":["الترتيب","Leaderboard"],"Jouer avec des amis":["العب مع أصدقائك","Play with friends"],
+"Jouer":["العب","Play"],"Défi du jour":["تحدي اليوم","Daily challenge"],"La même course pour tous":["نفس السباق للجميع","The same course for everyone"],"Garage":["المرآب","Garage"],"Classement":["الترتيب","Leaderboard"],"Jouer avec des amis":["العب مع أصدقائك","Play with friends"],
 "Menu":["القائمة","Menu"],"Langue":["اللغة","Language"],
 // garage
 "Voiture précédente":["السيارة السابقة","Previous car"],"Voiture suivante":["السيارة التالية","Next car"],"Couleur":["اللون","Colour"],
@@ -23,6 +23,7 @@ const DICT={
 // classement
 "Ton pseudo (visible par tous)":["اسمك في اللعبة (يراه الجميع)","Your nickname (visible to everyone)"],"Ton pseudo":["اسمك في اللعبة","Your nickname"],
 "ex. AdminPro":["مثال: AdminPro","e.g. AdminPro"],"Envoyer mon record":["أرسل رقمي القياسي","Send my best score"],
+"Général":["الترتيب العام","All time"],"Classement du jour":["ترتيب اليوم","Today's leaderboard"],"Ton meilleur score du jour !":["أفضل نتيجة لك اليوم!","Your best score today!"],"Ton meilleur du jour : {b}":["أفضل نتيجة لك اليوم: {b}","Your best today: {b}"],
 "Meilleurs scores":["أفضل النتائج","Best scores"],"Aucun score pour le moment. Sois le premier !":["لا توجد نتائج بعد. كن الأول!","No scores yet. Be the first!"],
 "Classement injoignable. Ton record : {b}":["تعذّر فتح الترتيب. رقمك القياسي: {b}","Leaderboard unreachable. Your best: {b}"],
 "Écris un pseudo.":["اكتب اسمًا.","Enter a nickname."],"Joue une partie d’abord.":["العب جولة أولًا.","Play a game first."],
