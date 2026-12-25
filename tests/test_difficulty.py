@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 THREE = pathlib.Path(sys.argv[1]).resolve()
 SRC = (ROOT / "index.html").read_text()
+DICT = (ROOT / "lang.js").read_text()
 
 JS = r"""
 window.H = {
@@ -30,6 +31,8 @@ window.H = {
 
 def serve(route):
     u = route.request.url
+    if u.endswith("/lang.js"):
+        return route.fulfill(body=DICT, content_type="text/javascript")
     if u.startswith("http://game.test/"):
         return route.fulfill(body=SRC, content_type="text/html")
     m = re.search(r"three@[\d.]+/(.+?)(\?|$)", u)
@@ -49,7 +52,7 @@ def check(name, ok, info=""):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or shutil.which("google-chrome"),
         args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    pg = b.new_page(viewport={"width": 320, "height": 480}); pg.set_default_timeout(120000)
+    pg = b.new_page(viewport={"width": 320, "height": 480}, locale="fr-FR"); pg.set_default_timeout(120000)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("**/*", serve); pg.goto("http://game.test/")
     pg.wait_for_function("window.__mb && !document.getElementById('play').disabled")
@@ -132,6 +135,25 @@ with sync_playwright() as p:
       return {silent, keys:Object.keys(sub).sort().join(), uuid:/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sub.p_id), score:sub.p_score===+localStorage.getItem('mb2_best'), li, err}; }""")
     check("leaderboard: sends only on request, shows own place", lb["silent"] == 0 and lb["uuid"] and lb["score"]
           and lb["keys"] == "p_car,p_id,p_name,p_score,p_season,p_up" and lb["li"] == [["1", "", 1], ["42", "me", 1]] and "impossible" in lb["err"], lb)
+
+    # languages: every text passed to tr() has a translation with the same {placeholders}
+    keys = set(re.findall(r"tr\('([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}
+    bad = pg.evaluate("""keys=>{ const ph=t=>[...new Set(t.match(/\\{\\w+\\}/g)||[])].sort().join(), bad=[];
+      for(const k of keys) if(!DICT[k] && k!=='Graphismes : ') bad.push(k);
+      for(const [k,[ar,en]] of Object.entries(DICT)){ if(ph(en)!==ph(k)) bad.push('en '+k); if(ph(ar)!==ph(k) && !(ph(ar)==='' && ph(k)==='{n}')) bad.push('ar '+k); }
+      return bad; }""", sorted(keys))
+    check("languages: no missing translation", len(keys) > 100 and not bad, [len(keys), bad])
+    ctx = b.new_context(viewport={"width": 320, "height": 640}, locale="ar-DZ"); pa = ctx.new_page(); pa.set_default_timeout(120000)
+    pa.on("pageerror", lambda e: errs.append(str(e))); pa.route("**/*", serve); pa.goto("http://game.test/")
+    ready = "window.__mb && !document.getElementById('play').disabled"; pa.wait_for_function(ready)
+    ar = pa.evaluate("""()=>{ __mb.manual(); __mb.startRun(); __mb.update(1/60); __mb.draw();
+      const T=[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE'].includes(e.tagName)&&!e.closest('#langSel')).flatMap(e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data.trim())).filter(t=>/[a-zà-ÿ]{3}/i.test(t.replace(/VLAN|DDoS/g,'')));
+      document.getElementById('pauseB').click(); document.getElementById('quit').click();
+      return {dir:document.documentElement.dir, wide:document.documentElement.scrollWidth<=innerWidth, latin:T}; }""")
+    check("Arabic phone: Arabic, right to left, nothing left in French", ar == {"dir": "rtl", "wide": True, "latin": ["Mini Bolide"]}, ar)
+    pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
+    check("language button works and is remembered", pa.inner_text("#play") == "Play" and pa.evaluate("document.documentElement.dir") == "ltr", pa.inner_text("#play"))
+    ctx.close()
 
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
