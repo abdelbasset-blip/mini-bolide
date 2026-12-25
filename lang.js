@@ -1,0 +1,81 @@
+// Langues : le français est la source. DICT['texte français'] = [arabe, anglais] ; {x} = valeur insérée.
+const DICT={
+// menu
+"Édition Helpdesk : résous les tickets, évite les pannes, tiens toute l'année.":["نسخة الدعم التقني: حُلّ التذاكر، تجنّب الأعطال، واصمد طوال السنة.","Helpdesk edition: solve tickets, dodge failures, last the whole year."],
+"Saison de départ":["فصل البداية","Starting season"],
+"Printemps":["الربيع","Spring"],"Été":["الصيف","Summer"],"Automne":["الخريف","Autumn"],"Hiver":["الشتاء","Winter"],
+"Glisser ← →":["اسحب يمينًا أو يسارًا","Swipe ← →"],"changer de voie":["تغيير المسار","change lane"],
+"Glisser ↑ ou toucher":["اسحب للأعلى أو المس","Swipe ↑ or tap"],"sauter":["القفز","jump"],
+"Glisser ↓":["اسحب للأسفل","Swipe ↓"],"retomber vite":["النزول بسرعة","drop fast"],
+"Clavier":["لوحة المفاتيح","Keyboard"],"flèches, Espace, P = pause":["الأسهم، المسافة، P للتوقف","arrows, Space, P = pause"],
+"Chargement…":["جارٍ التحميل…","Loading…"],"Connexion trop lente…":["الاتصال بطيء جدًا…","Connection too slow…"],
+"Jouer":["العب","Play"],"Garage":["المرآب","Garage"],"Classement":["الترتيب","Leaderboard"],"Jouer avec des amis":["العب مع أصدقائك","Play with friends"],
+"Menu":["القائمة","Menu"],"Langue":["اللغة","Language"],
+// garage
+"Voiture précédente":["السيارة السابقة","Previous car"],"Voiture suivante":["السيارة التالية","Next car"],"Couleur":["اللون","Colour"],
+"Tes tickets :":["تذاكرك:","Your tickets:"],"Choisir et jouer":["اختر والعب","Choose and play"],"Acheter ({c} tickets)":["شراء ({c} تذكرة)","Buy ({c} tickets)"],
+"Bleu":["أزرق","Blue"],"Rouge":["أحمر","Red"],"Vert":["أخضر","Green"],"Violet":["بنفسجي","Purple"],
+"Bolide Support":["سيارة الدعم","Support Racer"],"La voiture de service, fiable":["سيارة الخدمة، يمكنك الاعتماد عليها","The reliable service car"],
+"Fourgon Réseau":["شاحنة الشبكة","Network Van"],"Le Wi-Fi dure presque deux fois plus":["يدوم الواي فاي ضعف المدة تقريبًا","Wi-Fi lasts almost twice as long"],
+"Tank Firewall":["دبابة الحماية","Firewall Tank"],"4 disques au lieu de 3":["4 أقراص بدل 3","4 disks instead of 3"],
+"Fusée Fibre":["صاروخ الألياف","Fibre Rocket"],"La fibre optique dure 4 secondes":["تدوم سرعة الألياف 4 ثوانٍ","Fibre boost lasts 4 seconds"],
+"Rover Quantique":["المركبة الكمّية","Quantum Rover"],"Chaque ticket compte double":["كل تذكرة تُحسب مرتين","Every ticket counts twice"],
+// classement
+"Ton pseudo (visible par tous)":["اسمك في اللعبة (يراه الجميع)","Your nickname (visible to everyone)"],"Ton pseudo":["اسمك في اللعبة","Your nickname"],
+"ex. AdminPro":["مثال: AdminPro","e.g. AdminPro"],"Envoyer mon record":["أرسل رقمي القياسي","Send my best score"],
+"Meilleurs scores":["أفضل النتائج","Best scores"],"Aucun score pour le moment. Sois le premier !":["لا توجد نتائج بعد. كن الأول!","No scores yet. Be the first!"],
+"Classement injoignable. Ton record : {b}":["تعذّر فتح الترتيب. رقمك القياسي: {b}","Leaderboard unreachable. Your best: {b}"],
+"Écris un pseudo.":["اكتب اسمًا.","Enter a nickname."],"Joue une partie d’abord.":["العب جولة أولًا.","Play a game first."],
+"Envoi impossible. Vérifie ta connexion, puis réessaie.":["تعذّر الإرسال. تحقّق من الاتصال ثم حاول مجددًا.","Could not send. Check your connection and try again."],
+// salon
+"Course entre amis":["سباق مع الأصدقاء","Race with friends"],"Créer un salon":["أنشئ غرفة","Create a room"],"Ou entre le code d'un ami":["أو أدخل رمز صديق","Or enter a friend's code"],
+"Rejoindre":["انضم","Join"],"Donne ce code à tes amis. La course part quand tout le monde est prêt.":["أعطِ هذا الرمز لأصدقائك. يبدأ السباق عندما يستعد الجميع.","Give this code to your friends. The race starts when everyone is ready."],
+"Prêt":["مستعد","Ready"],"Inviter un ami":["ادعُ صديقًا","Invite a friend"],"Lien copié":["نُسخ الرابط","Link copied"],
+"Connexion…":["جارٍ الاتصال…","Connecting…"],"Connexion au salon…":["جارٍ دخول الغرفة…","Joining the room…"],"Reconnexion…":["جارٍ إعادة الاتصال…","Reconnecting…"],
+"Mode en ligne indisponible pour le moment. Vérifie ta connexion.":["اللعب عبر الإنترنت غير متاح الآن. تحقّق من الاتصال.","Online mode is unavailable right now. Check your connection."],
+"Écris ton pseudo d’abord.":["اكتب اسمك أولًا.","Enter your nickname first."],"Connexion impossible. Vérifie Internet, puis réessaie.":["تعذّر الاتصال. تحقّق من الإنترنت ثم حاول مجددًا.","Could not connect. Check your internet and try again."],
+"Le code contient 4 caractères.":["يتكوّن الرمز من 4 أحرف أو أرقام.","The code has 4 characters."],"En attente des autres…":["في انتظار الآخرين…","Waiting for the others…"],"En attente d’un ami…":["في انتظار صديق…","Waiting for a friend…"],
+"prêt":["مستعد","ready"],"en course":["في السباق","racing"],"attend":["ينتظر","waiting"],"Salon ouvert {k} · joueurs : {n}":["غرفة مفتوحة {k} · اللاعبون: {n}","Open room {k} · players: {n}"],
+"Joueur":["لاعب","Player"],"Viens faire la course ! Code : {c}":["تعال نتسابق! الرمز: {c}","Come and race! Code: {c}"],
+// course
+"Partez !":["انطلق!","Go!"],"Place":["المركز","Place"],"{d} m":["{d} م","{d} m"],"{t} s":["{t} ث","{t} s"],
+"{n} est {d} m devant":["{n} أمامك بـ {d} م","{n} is {d} m ahead"],"{n} est {d} m derrière":["{n} خلفك بـ {d} م","{n} is {d} m behind"],"Tu es seul en course":["أنت وحدك في السباق","You are racing alone"],
+"Victoire !":["فزت!","You win!"],"Tu es {p}":["أنت في المركز {p}","You are {p}"],"(toi)":["(أنت)","(you)"],"Revanche":["سباق آخر","Rematch"],"Quitter le salon":["غادر الغرفة","Leave the room"],
+"DDoS bloqué":["تم صدّ هجوم DDoS","DDoS blocked"],"DDoS reçu !":["هجوم DDoS عليك!","DDoS hit!"],"de {n}":["من {n}","from {n}"],"DDoS envoyé":["أرسلت هجوم DDoS","DDoS sent"],"Tes adversaires ralentissent":["منافسوك يتباطؤون","Your rivals slow down"],
+"Turbo !":["سرعة قصوى!","Turbo!"],"15 tickets résolus":["حللت 15 تذكرة","15 tickets solved"],"Tu perds du temps":["خسرت بعض الوقت","You lose time"],
+// pause et fin
+"Pause":["توقف","Pause"],"Pause café":["استراحة قهوة","Coffee break"],"Reprendre":["تابع","Resume"],"Reprendre (la course continue !)":["تابع (السباق مستمر!)","Resume (the race goes on!)"],
+"Son : activé":["الصوت: مفعّل","Sound: on"],"Son : coupé":["الصوت: مغلق","Sound: off"],
+"Graphismes : auto":["الرسوم: تلقائية","Graphics: auto"],"Graphismes : élevés":["الرسوم: عالية","Graphics: high"],"Graphismes : légers":["الرسوم: خفيفة","Graphics: light"],
+"score":["النتيجة","score"],"Score":["النتيجة","Score"],"uptime":["مدة الصمود","uptime"],"tickets":["التذاكر","tickets"],"Rejouer":["العب مجددًا","Play again"],
+"Arrivé en {s}":["وصلت إلى {s}","Reached {s}"],"Arrivé en {s}, année {y}":["وصلت إلى {s}، السنة {y}","Reached {s}, year {y}"],
+"Nouveau record !":["رقم قياسي جديد!","New best score!"],"Record : {b}":["الرقم القياسي: {b}","Best: {b}"],"Restaurer le backup ({c} tickets)":["استعد النسخة الاحتياطية ({c} تذكرة)","Restore the backup ({c} tickets)"],"Backup restauré":["تمت استعادة النسخة","Backup restored"],
+"Erreur critique":["خطأ خطير","Critical error"],"Bourrage papier":["الورق عالق في الطابعة","Paper jam"],"Serveur en panne":["الخادم معطّل","Server down"],"Bloqué par le firewall":["أوقفك جدار الحماية","Blocked by the firewall"],"Poste infecté":["أصابك فيروس","Computer infected"],"Coupure réseau":["انقطعت الشبكة","Network outage"],"Fichiers chiffrés":["تم تشفير ملفاتك","Files encrypted"],
+"Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
+// en jeu
+"Les serveurs bourgeonnent":["الخوادم تُزهر","The servers are in bloom"],"Surchauffe : plus de fibre, plus de vitesse":["حرارة عالية: ألياف أكثر وسرعة أكبر","Overheating: more fibre, more speed"],"Saison des virus : ils bougent !":["موسم الفيروسات: إنها تتحرك!","Virus season: they move!"],"Route gelée : la voiture glisse":["الطريق متجمّد: السيارة تنزلق","Frozen road: the car slides"],
+"VLAN 10 · Potager":["VLAN 10 · الحديقة","VLAN 10 · Garden"],"VLAN 20 · Datacenter":["VLAN 20 · مركز البيانات","VLAN 20 · Datacenter"],"VLAN 30 · Bambous":["VLAN 30 · الخيزران","VLAN 30 · Bamboo"],
+"ERREUR":["خطأ","ERROR"],"FIREWALL":["جدار حماية","FIREWALL"],
+"Fibre optique !":["ألياف ضوئية!","Fibre optic!"],"Antivirus":["مضاد الفيروسات","Antivirus"],"Wi-Fi":["واي فاي","Wi-Fi"],
+"Antivirus utilisé":["استعملت مضاد الفيروسات","Antivirus used"],"Antivirus activé":["مضاد الفيروسات يعمل","Antivirus on"],"Encaisse le prochain choc":["يحميك من الصدمة القادمة","Takes the next hit"],"Antivirus offert":["حصلت على مضاد فيروسات","Free antivirus"],
+"Wi-Fi renforcé":["واي فاي أقوى","Wi-Fi boosted"],"Les tickets viennent à toi":["التذاكر تأتي إليك","Tickets come to you"],"Backup récupéré":["وجدت نسخة احتياطية","Backup found"],"+1 disque":["قرص إضافي","+1 disk"],
+"Patch Tuesday !":["يوم التحديثات!","Patch Tuesday!"],"Pluie de tickets":["مطر من التذاكر","It's raining tickets"],"Système à jour":["النظام محدّث","System up to date"],
+"{s} en approche":["{s} يقترب","{s} is coming"],"Traverse le portail":["اعبر البوابة","Go through the portal"],"Bonne année !":["سنة سعيدة!","Happy new year!"],"{s} !":["{s}!","{s}!"],
+// boss
+"Adware":["برنامج الإعلانات","Adware"],"Cheval de Troie":["حصان طروادة","Trojan Horse"],"Phishing":["التصيّد","Phishing"],"Ransomware":["فيروس الفدية","Ransomware"],
+"Boss : {b}":["الزعيم: {b}","Boss: {b}"],"Attrape les clés pour le déchiffrer":["اجمع المفاتيح لفك التشفير","Grab the keys to decrypt it"],"{b} s’échappe":["{b} يهرب","{b} escapes"],"Il chiffre {k} tickets":["شفّر {k} من تذاكرك","It encrypts {k} tickets"],
+"Ransomware en colère !":["فيروس الفدية غاضب!","Ransomware is angry!"],"Ses attaques accélèrent":["هجماته أصبحت أسرع","Its attacks speed up"],"{b} neutralisé !":["هزمت {b}!","{b} defeated!"],"+{g} points, +15 tickets":["+{g} نقطة، +15 تذكرة","+{g} points, +15 tickets"],
+// missions (en arabe, le nombre est déjà dans « 0/{n} »)
+"Ticket #{i} : {t} ({a}/{n})":["المهمة {i}: {t} ({a}/{n})","Ticket #{i}: {t} ({a}/{n})"],"Ticket #{i} résolu : +{g} points":["تمت المهمة {i}: +{g} نقطة","Ticket #{i} solved: +{g} points"],
+"Résous {n} tickets":["اجمع التذاكر","Solve {n} tickets"],"Saute {n} firewalls":["اقفز فوق جدران الحماية","Jump over {n} firewalls"],"Prends {n} fibres optiques":["مرّ فوق الألياف الضوئية","Take {n} fibre pads"],"Passe {n} coupures réseau":["تجاوز انقطاعات الشبكة","Clear {n} network outages"],"Évite {n} pannes matérielles":["تجنّب الأجهزة المعطّلة","Dodge {n} hardware failures"],"Envole-toi sur {n} rampes":["اقفز من المنحدرات","Fly off {n} ramps"],"Échappe à {n} virus":["اهرب من الفيروسات","Escape {n} viruses"]
+};
+// langue choisie, sinon celle du téléphone, sinon l'anglais
+const LANG=(()=>{const ok=['ar','en','fr'];let v='';try{v=localStorage.getItem('mb2_lang');}catch(e){}return ok.includes(v)?v:(navigator.languages||[navigator.language||'']).map(x=>String(x).slice(0,2).toLowerCase()).find(x=>ok.includes(x))||'en';})();
+document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+function tr(s,v={}){const d=LANG==='fr'?null:DICT[s];return(d?d[LANG==='ar'?0:1]:s).replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);}
+// 1er / 2e, 1st / 2nd, ou simplement le numéro en arabe
+function ord(i){const n=i+1;return LANG==='ar'?String(n):LANG==='fr'?(n===1?'1er':n+'e'):n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');}
+// traduit le HTML écrit en français
+function trPage(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,k=n.data.trim();if(DICT[k])n.data=n.data.replace(k,()=>tr(k));}
+ for(const a of ['aria-label','placeholder'])for(const e of document.querySelectorAll('['+a+']')){const k=e.getAttribute(a);if(DICT[k])e.setAttribute(a,tr(k));}
+ for(const b of document.getElementById('langSel').children){b.setAttribute('aria-pressed',b.lang===LANG);b.onclick=()=>{if(b.lang===LANG)return;try{localStorage.setItem('mb2_lang',b.lang);}catch(e){}location.reload();};}}

@@ -1,17 +1,20 @@
-"""Difficulty tests (solo mode). Usage: python3 tests/test_difficulty.py THREE_DIR
-THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb."""
-import mimetypes, pathlib, re, sys
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
+Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
+import mimetypes, os, pathlib, re, shutil, sys
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 THREE = pathlib.Path(sys.argv[1]).resolve()
 SRC = (ROOT / "index.html").read_text()
+DICT = (ROOT / "lang.js").read_text()
 
 JS = r"""
 window.H = {
   start(sea){ document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); },
   // one frame; obstacles are neutralised so that no hit changes the speed
   step(keep){ __mb.give(3); for(const t of __mb.things) if(t!==keep && t.type!=='deco') t.done=true; __mb.update(1/60); },
+  collect(){ __mb.give(3); for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); },
   until(sec){ while(__mb.s.runT<sec) this.step(); },
   virus(){ // follow one virus from 70 m away until it reaches the car
     __mb.fn.addVirus(__mb.s.traveled+70, Math.random()<.5?0:1);
@@ -28,6 +31,8 @@ window.H = {
 
 def serve(route):
     u = route.request.url
+    if u.endswith("/lang.js"):
+        return route.fulfill(body=DICT, content_type="text/javascript")
     if u.startswith("http://game.test/"):
         return route.fulfill(body=SRC, content_type="text/html")
     m = re.search(r"three@[\d.]+/(.+?)(\?|$)", u)
@@ -45,9 +50,9 @@ def check(name, ok, info=""):
     results.append(ok); print("PASS" if ok else "FAIL", "|", name, "|", info)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path="/usr/bin/google-chrome",
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or shutil.which("google-chrome"),
         args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    pg = b.new_page(viewport={"width": 320, "height": 480}); pg.set_default_timeout(120000)
+    pg = b.new_page(viewport={"width": 320, "height": 480}, locale="fr-FR"); pg.set_default_timeout(120000)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("**/*", serve); pg.goto("http://game.test/")
     pg.wait_for_function("window.__mb && !document.getElementById('play').disabled")
@@ -81,6 +86,87 @@ with sync_playwright() as p:
     check("final boss: irregular rhythm", len(rhythm) >= 4, sorted(rhythm))
     check("fair: final boss always leaves one lane free", worst <= 2, f"{worst} lanes blocked at most")
     check("race with friends is unchanged", "racePace=d=>15+Math.min(9,d*.005)" in SRC)
+
+    q = pg.evaluate("""()=>{ H.start(0);
+      for(let i=0;i<1800;i++){ const k=__mb.things.find(t=>t.type==='ticket'&&t.d>__mb.s.traveled+1);
+        if(k) __mb.move(Math.sign(Math.round(k.x/1.6)+1-__mb.s.lane)); H.collect(); }
+      const n=k=>+localStorage.getItem('mb2_'+k)||0, b0=n('bank'), s={...__mb.s};
+      document.getElementById('pauseB').click(); document.getElementById('quit').click();
+      const b1=n('bank'), rec=n('best');
+      document.getElementById('gar').click(); document.getElementById('gBack').click();
+      return {tickets:s.tickets, gain:b1-b0, again:n('bank')-b1, score:s.score, rec}; }""")
+    check("Menu from pause keeps tickets and record", q["tickets"] > 0 and q["gain"] == q["tickets"] and q["rec"] == q["score"], q)
+    check("tickets are banked only once", q["again"] == 0, q["again"])
+
+    g = pg.evaluate("""()=>{ H.start(0); const n=()=>{__mb.draw(); return __mb.info.memory.geometries;}, f=__mb.fn;
+      const fill=()=>{ const d=__mb.s.traveled; for(let i=0;i<10;i++){ f.addWall(d+9+i,[1]); f.addGap(d+9+i); } };
+      fill(); const a=n(); for(let i=0;i<5;i++) fill(); return [a,n()]; }""")
+    check("walls and gaps reuse their geometry", g[1] - g[0] <= 2, g)
+
+    h = pg.evaluate("""()=>{ localStorage.removeItem('mb2_best'); const n=k=>+localStorage.getItem('mb2_'+k)||0, $=i=>document.getElementById(i);
+      const hide=()=>{ Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; };
+      const play=k=>{ for(let i=0;i<k;i++){ const q=__mb.things.find(t=>t.type==='ticket'&&t.d>__mb.s.traveled+1);
+        if(q) __mb.move(Math.sign(Math.round(q.x/1.6)+1-__mb.s.lane)); H.collect(); } };
+      H.start(0); play(1800); const b0=n('bank'), a={...__mb.s}; hide(); hide();
+      const o={state:__mb.s.state, tickets:a.tickets, gain:n('bank')-b0, score:a.score, rec:n('best')};
+      $('resume').click(); play(300); __mb.give(1); let i=0;
+      __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over' && i++<2000) __mb.update(1/60);
+      return {...o, end:__mb.s.state, total:__mb.s.tickets, totalGain:n('bank')-b0, label:$('oBest').textContent}; }""")
+    check("hidden page saves the run once", h["tickets"] > 0 and h["gain"] == h["tickets"] and h["state"] == "pause", h)
+    check("resuming after that counts no ticket twice", h["end"] == "over" and h["totalGain"] == h["total"], [h["totalGain"], h["total"]])
+
+    t = pg.evaluate("""()=>{ H.start(0); const n=()=>+localStorage.getItem('mb2_bank')||0, b0=n(), $=i=>document.getElementById(i);
+      for(let i=0;i<9000&&!__mb.boss;i++) H.collect();
+      $('pauseB').click(); Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; $('resume').click();
+      const saved=n()-b0;
+      for(let i=0;i<3000&&__mb.boss;i++){ for(const k of __mb.things) if(k.type==='key'||k.type==='ticket') k.done=true; H.collect(); }
+      const left=__mb.s.tickets; $('pauseB').click(); $('quit').click(); return {saved, left, gain:n()-b0}; }""")
+    check("tickets stolen by a boss leave the bank too", t["left"] < t["saved"] and t["gain"] == t["left"], t)
+
+    # leaderboard with a fake server: nothing is sent before the player asks for it
+    lb = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=()=>new Promise(r=>setTimeout(r,60)), real=window.fetch, sent=[]; let down=false;
+      window.fetch=async(u,o)=>{ const fn=u.split('/').pop(), b=JSON.parse(o.body); sent.push([fn,b]); if(down) return new Response('{}',{status:400});
+        return fn==='submit_score'?new Response(null,{status:204}):new Response(JSON.stringify([{place:1,name:'<b>x</b>',score:9,season:1,up:61,me:false},{place:42,name:'moi',score:5,season:0,up:5,me:true}])); };
+      const quit=()=>{ localStorage.setItem('mb2_nick','moi'); H.start(0); for(let i=0;i<90;i++) H.collect(); $('pauseB').click(); $('quit').click(); };
+      quit(); await w(); const silent=sent.length;
+      $('brd').click(); await w(); $('nick').value='moi'; $('bSend').click(); await w(); await w();
+      const sub=sent.find(x=>x[0]==='submit_score')[1], li=[...document.querySelectorAll('#bList li')].map(e=>[e.children[0].textContent,e.className,e.querySelectorAll('b').length]);
+      down=true; $('bSend').click(); await w(); const err=$('bInfo').textContent; window.fetch=real; $('bBack').click();
+      return {silent, keys:Object.keys(sub).sort().join(), uuid:/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sub.p_id), score:sub.p_score===+localStorage.getItem('mb2_best'), li, err}; }""")
+    check("leaderboard: sends only on request, shows own place", lb["silent"] == 0 and lb["uuid"] and lb["score"]
+          and lb["keys"] == "p_car,p_id,p_name,p_score,p_season,p_up" and lb["li"] == [["1", "", 1], ["42", "me", 1]] and "impossible" in lb["err"], lb)
+
+    # languages: every text passed to tr() has a translation with the same {placeholders}
+    keys = set(re.findall(r"tr\('([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}
+    bad = pg.evaluate("""keys=>{ const ph=t=>[...new Set(t.match(/\\{\\w+\\}/g)||[])].sort().join(), bad=[];
+      for(const k of keys) if(!DICT[k] && k!=='Graphismes : ') bad.push(k);
+      for(const [k,[ar,en]] of Object.entries(DICT)){ if(ph(en)!==ph(k)) bad.push('en '+k); if(ph(ar)!==ph(k) && !(ph(ar)==='' && ph(k)==='{n}')) bad.push('ar '+k); }
+      return bad; }""", sorted(keys))
+    check("languages: no missing translation", len(keys) > 100 and not bad, [len(keys), bad])
+    ctx = b.new_context(viewport={"width": 320, "height": 640}, locale="ar-DZ"); pa = ctx.new_page(); pa.set_default_timeout(120000)
+    pa.on("pageerror", lambda e: errs.append(str(e))); pa.route("**/*", serve); pa.goto("http://game.test/")
+    ready = "window.__mb && !document.getElementById('play').disabled"; pa.wait_for_function(ready)
+    ar = pa.evaluate("""()=>{ __mb.manual(); __mb.startRun(); __mb.update(1/60); __mb.draw();
+      const T=[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE'].includes(e.tagName)&&!e.closest('#langSel')).flatMap(e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data.trim())).filter(t=>/[a-zà-ÿ]{3}/i.test(t.replace(/VLAN|DDoS/g,'')));
+      document.getElementById('pauseB').click(); document.getElementById('quit').click();
+      return {dir:document.documentElement.dir, wide:document.documentElement.scrollWidth<=innerWidth, latin:T}; }""")
+    check("Arabic phone: Arabic, right to left, nothing left in French", ar == {"dir": "rtl", "wide": True, "latin": ["Mini Bolide"]}, ar)
+    pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
+    check("language button works and is remembered", pa.inner_text("#play") == "Play" and pa.evaluate("document.documentElement.dir") == "ltr", pa.inner_text("#play"))
+    ctx.close()
+
+    # friends race with a fake realtime channel, right after a solo game over (0 disks left)
+    m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
+      window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
+      H.start(0); __mb.give(0); $('pauseB').click(); $('quit').click();
+      $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300);
+      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:0,r:true,d:0,...x}}});
+      send({}); $('sReady').click(); await w(50); send({go:{id:'g1',seed:5}});
+      let i=0; while(__mb.s.state!=='play' && i++<600) __mb.update(1/60);
+      const start=__mb.s.state; __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); const sp=__mb.s.speed; let low=sp;
+      for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
+      return {start, hit:low<sp*.6, state:__mb.s.state}; }""")
+    check("a hit in a friends race never ends it", m == {"start": "play", "hit": True, "state": "play"}, m)
     check("no script errors", not errs, errs[:2])
     b.close()
 sys.exit(0 if all(results) else 1)
