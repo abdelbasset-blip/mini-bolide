@@ -14,7 +14,8 @@ const DICT={
 // garage
 "Voiture précédente":["السيارة السابقة","Previous car"],"Voiture suivante":["السيارة التالية","Next car"],"Couleur":["اللون","Colour"],
 "Tes tickets :":["تذاكرك:","Your tickets:"],"Choisir et jouer":["اختر والعب","Choose and play"],"Acheter ({c} tickets)":["شراء ({c} تذكرة)","Buy ({c} tickets)"],
-"Bleu":["أزرق","Blue"],"Rouge":["أحمر","Red"],"Vert":["أخضر","Green"],"Violet":["بنفسجي","Purple"],
+"Bleu":["أزرق","Blue"],"Rouge":["أحمر","Red"],"Vert":["أخضر","Green"],"Violet":["بنفسجي","Purple"],"Néon":["نيون","Neon"],"Carbone":["كربون","Carbon"],"Or":["ذهبي","Gold"],
+"Traînée":["أثر السيارة","Trail"],"Aucune":["بدون","None"],"Feuilles":["أوراق","Leaves"],"Étoiles":["نجوم","Stars"],"Feu":["نار","Fire"],"Acheter {n} ({c} tickets)":["شراء {n} ({c} تذكرة)","Buy {n} ({c} tickets)"],"{c} tickets":["{c} تذكرة","{c} tickets"],
 "Bolide Support":["سيارة الدعم","Support Racer"],"La voiture de service, fiable":["سيارة الخدمة، يمكنك الاعتماد عليها","The reliable service car"],
 "Fourgon Réseau":["شاحنة الشبكة","Network Van"],"Le Wi-Fi dure presque deux fois plus":["يدوم الواي فاي ضعف المدة تقريبًا","Wi-Fi lasts almost twice as long"],
 "Tank Firewall":["دبابة الحماية","Firewall Tank"],"4 disques au lieu de 3":["4 أقراص بدل 3","4 disks instead of 3"],
@@ -76,7 +77,7 @@ const DICT={
 "Boss : {b}":["الزعيم: {b}","Boss: {b}"],"Attrape les clés pour le déchiffrer":["اجمع المفاتيح لفك التشفير","Grab the keys to decrypt it"],"{b} s’échappe":["{b} يهرب","{b} escapes"],"Il chiffre {k} tickets":["شفّر {k} من تذاكرك","It encrypts {k} tickets"],
 "Ransomware en colère !":["فيروس الفدية غاضب!","Ransomware is angry!"],"Ses attaques accélèrent":["هجماته أصبحت أسرع","Its attacks speed up"],"{b} neutralisé !":["هزمت {b}!","{b} defeated!"],"+{g} points, +{k} tickets":["+{g} نقطة، التذاكر +{k}","+{g} points, +{k} tickets"],"Spam":["البريد المزعج","Spam"],
 // missions (en arabe, le nombre est déjà dans « 0/{n} »)
-"Ticket #{i} : {t} ({a}/{n})":["المهمة {i}: {t} ({a}/{n})","Ticket #{i}: {t} ({a}/{n})"],"Ticket #{i} résolu : +{g} points":["تمت المهمة {i}: +{g} نقطة","Ticket #{i} solved: +{g} points"],
+"Ticket #{i} : {t} ({a}/{n})":["المهمة {i}: {t} ({a}/{n})","Ticket #{i}: {t} ({a}/{n})"],"Ticket #{i} résolu : +{g} points, +5 tickets":["تمت المهمة {i}: +{g} نقطة، +5 تذاكر","Ticket #{i} solved: +{g} points, +5 tickets"],
 "Résous {n} tickets":["اجمع التذاكر","Solve {n} tickets"],"Saute {n} firewalls":["اقفز فوق جدران الحماية","Jump over {n} firewalls"],"Prends {n} fibres optiques":["مرّ فوق الألياف الضوئية","Take {n} fibre pads"],"Passe {n} coupures réseau":["تجاوز انقطاعات الشبكة","Clear {n} network outages"],"Évite {n} pannes matérielles":["تجنّب الأجهزة المعطّلة","Dodge {n} hardware failures"],"Envole-toi sur {n} rampes":["اقفز من المنحدرات","Fly off {n} ramps"],"Échappe à {n} virus":["اهرب من الفيروسات","Escape {n} viruses"]
 };
 // langue choisie, sinon celle du téléphone, sinon l'anglais

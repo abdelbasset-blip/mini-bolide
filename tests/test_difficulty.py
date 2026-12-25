@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, friends race. Usage: python3 tests/test_difficulty.py
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, friends race. Usage: python3 tests/test_difficulty.py
 The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import http.server, mimetypes, os, pathlib, re, shutil, sys, threading
@@ -243,18 +243,33 @@ with sync_playwright() as p:
     check("offline: record sent once when the connection returns", sent == ["1", ["submit_score"], "0"], sent)
     ctx.close(); srv.shutdown()
 
+    # garage skins: try, cannot pay, buy, keep after reload, no effect on the run
+    sk = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, L=()=>__mb.look.slice(0,2), run=()=>{ __mb.startRun(); for(let i=0;i<120;i++) __mb.update(1/60); const s=__mb.s; $('pauseB').click(); $('quit').click(); return [s.lives,s.speed.toFixed(3),s.traveled.toFixed(2),__mb.boost]; };
+      $('menuB').click(); if(__mb.s.state!=='menu'){$('pauseB').click();$('quit').click();} localStorage.setItem('mb2_tuto','1'); __mb.manual(); const C=i=>$('colSel').children[i].click(), T=i=>$('trSel').children[i].click();
+      __mb.bank(0); $('gar').click(); C(1); T(0); $('gBack').click(); const a=run();
+      __mb.bank(1499); $('gar').click(); C(6); o.poor=[L(),$('gBuy').disabled]; $('gBack').click(); o.left=L();
+      __mb.bank(2600); $('gar').click(); C(6); $('gBuy').click(); o.gold=[L(),$('gBank').textContent]; const q=$('colSel').children, z=e=>e.querySelector('small').offsetHeight; o.price=[z(q[6]),z(q[5])>0]; T(3); $('gBuy').click(); o.fire=[L(),$('gBank').textContent];
+      for(let i=0;i<60;i++) __mb.update(1/60); $('gBack').click(); o.free=JSON.stringify(run())===JSON.stringify(a); o.saved=['skins','col','trail','bank'].map(k=>localStorage.getItem('mb2_'+k)); return o; }""")
+    pg.reload(); pg.wait_for_function(ready); sk["reload"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
+    sk["cheat"] = pg.evaluate("localStorage.setItem('mb2_skins',''), 1"); pg.reload(); pg.wait_for_function(ready); sk["cheat"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
+    check("garage skins: try, buy, keep, no effect on the run", sk["poor"] == [[6, 0], True] and sk["left"] == [1, 0] and sk["gold"] == [[6, 0], "1100"] and sk["price"] == [0, True] and sk["fire"] == [[6, 3], "100"] and sk["free"] and sk["saved"][:3] == ["c6,t3", "6", "3"] and sk["reload"] == [6, 3] and sk["cheat"] == [0, 0], sk)
+    pg.evaluate(JS)
+
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
       H.start(0); __mb.give(0); $('pauseB').click(); $('quit').click();
       $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300);
-      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:0,r:true,d:0,...x}}});
+      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:6,t:2,r:true,d:0,...x}}});
       send({}); $('sReady').click(); await w(50); send({go:{id:'g1',seed:5}});
       let i=0; while(__mb.s.state!=='play' && i++<600) __mb.update(1/60);
       const start=__mb.s.state; __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); const sp=__mb.s.speed; let low=sp;
       for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
-      return {start, hit:low<sp*.6, state:__mb.s.state}; }""")
-    check("a hit in a friends race never ends it", m == {"start": "play", "hit": True, "state": "play"}, m)
+      const gold=()=>{let n=0;__mb.scene.traverse(e=>{const q=e.material;if(q&&q!==__mb.paint&&q.metalness===1&&q.color&&q.clearcoat===1)n++;});return n>0;};
+      send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); const g=__mb.ghosts.length; let stars=0; for(i=0;i<40;i++){ send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); stars=Math.max(stars,__mb.look[2]); }
+      return {start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0}; }""")
+    check("a hit in a friends race never ends it", [m[k] for k in ("start", "hit", "state")] == ["play", True, "play"], m)
+    check("a friend's skin shows in the race", m["ghost"] == 1 and m["gold"] and m["stars"], m)
     check("no script errors", not errs, errs[:2])
     b.close()
 sys.exit(0 if all(results) else 1)
