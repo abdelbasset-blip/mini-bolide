@@ -60,6 +60,8 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #boost{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);font:400 28px 'Lilita One',Lalezar,sans-serif;color:#7df3ff;text-shadow:0 2px 0 #034a63,0 0 18px rgba(80,220,255,.9);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #boost.on{opacity:1}
 #toast{position:fixed;left:16px;right:16px;top:32%;text-align:center;text-wrap:balance;font:400 clamp(28px,8vw,50px)/1.05 'Lilita One',Lalezar,sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 30px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none}
+#tip{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:max-content;max-width:88vw;display:flex;align-items:center;gap:14px;padding:10px 20px;border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px rgba(20,10,0,.4);font:800 19px/1.25 Nunito,Cairo,sans-serif;pointer-events:none}
+#tip[hidden]{display:none}#tip b{font-size:38px;line-height:1;color:var(--blue)}
 #toast small{display:block;font:800 17px/1.35 Nunito,Cairo,sans-serif;margin-top:6px}
 #toast.on{opacity:1}
 </style>
@@ -81,6 +83,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </div>
 <div id="boost">Fibre optique !</div>
 <div id="toast" role="status"></div>
+<div id="tip" role="status" hidden><b></b><span></span></div>
 
 <style>
 .screen{position:fixed;inset:0;display:grid;place-items:center;padding:14px;overflow-y:auto;touch-action:pan-y;background:linear-gradient(180deg,rgba(255,236,190,.1),rgba(40,20,15,.4));transition:opacity .3s}
@@ -241,9 +244,10 @@ const SEASONS=[
 const seasonAt=t=>{const y=t%YEAR;let i=3;while(y<SEASONS[i].start)i--;return i;};
 const ZONES=[tr('VLAN 10 · Potager'),tr('VLAN 20 · Datacenter'),tr('VLAN 30 · Bambous')];
 const zoneAt=d=>Math.floor(Math.max(0,d)/ZONE_LEN)%3;
-const BOSSES=[[tr('Adware'),0x23a559],[tr('Cheval de Troie'),0xb06a24],[tr('Phishing'),0x1d7fd6],[tr('Ransomware'),0xc22030]];
+const BOSSES=[[tr('Adware'),0x23a559],[tr('Cheval de Troie'),0xb06a24],[tr('Phishing'),0x1d7fd6],[tr('Ransomware'),0xc22030],[tr('Spam'),0x12a0a0]];
 // difficulté (solo) : vitesse max la 1re année ; HEAT = vitesses où les virus commencent à s'énerver / sont au maximum
 const PACE_MAX=34,HEAT=[16,29];
+const MINI_IN=45,MINI_LEN=16; // petit boss (solo) : seconde d'arrivée, durée avant sa fuite
 const BOSS_IN=32,BOSS_OUT=9; // secondes avant la fin de la saison : arrivée / fuite du boss
 const CARS=[
  {name:tr('Bolide Support'),price:0,perk:tr('La voiture de service, fiable'),ant:[.32,.5,.5],cabin:1,wheels:1},
@@ -533,7 +537,7 @@ let nextRow=0,decoIn=0,decoOut=0,propN=0,cableN=0,gateN=0,chunkN=0,decoI=0,dustT
 // rangées numérotées par saison (segN) : un joueur plus lent retrouve la même course après chaque portail
 let daily=null,patchN=0,segN=0,segT=0,rowKey='';
 const rngFor=k=>{if(!daily)return Math.random;let h=2166136261;for(const c of daily.day+k)h=Math.imul(h^c.charCodeAt(0),16777619);return seeded(h);};
-let portal=null,boss=null,bossDone=false,patch=null,patchNext=40,flA=0,bank=+store.get('bank',0)||0,banked=0,newRec=false,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
+let portal=null,boss=null,bossDone=false,miniDone=false,tuto=null,patch=null,patchNext=0,flA=0,bank=+store.get('bank',0)||0,banked=0,newRec=false,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
 let multi=null,ddos=0;const RACE=2400,LEG=600,racePace=d=>15+Math.min(9,d*.005);
 const maxLives=()=>carId===2?4:3,LEN=SEASONS.map((q,i)=>(i<3?SEASONS[i+1].start:YEAR)-q.start),timeLeft=()=>endT-T;let endT=180;
 let best=+store.get('best',0)||0,muted=store.get('mute','0')==='1';
@@ -559,7 +563,7 @@ function addTicket(d,l,y=.55,sky=0){const o=mk(OB.ticket,M.ticket);o.position.se
 function addPower(d,l){const pool=multi?['shield','wifi','atk','atk']:['shield','wifi','wifi'];if(!multi&&(daily||lives<maxLives()))pool.push('backup','backup');const k=pick(pool);const o=new THREE.Sprite(PW[k]);o.scale.setScalar(.95);o.position.set(LANES[l],.8,0);addThing(o,d,{type:'power',k,x:LANES[l],y:.8});}
 
 function spawnRow(d){
- if(patch&&!patch.sp&&d>=patch.a){patch.sp=true;for(let x=patch.a;x<patch.b;x+=3){const l=Math.round(1+Math.sin((x-patch.a)*.11)*1.4);addTicket(x,Math.max(0,Math.min(2,l)),.55,1);if(ri(3)===0)addTicket(x,ri(3),.55,1);}addPower(patch.b+4,1);return patch.b+28;}
+ if(patch&&!patch.sp&&d>=patch.a){patch.sp=true;addPower(patch.b+4,1);for(let x=patch.a;x<patch.b;x+=3){const l=Math.round(1+Math.sin((x-patch.a)*.11)*1.4);addTicket(x,Math.max(0,Math.min(2,l)),.55,1);if(ri(3)===0)addTicket(x,ri(3),.55,1);}return patch.b+28;}
  rowN++;const sea=multi?Math.floor(d/LEG)%4:curSeasonAhead(d),v=multi?racePace(d):Math.min(speed,cruise()),el=multi?d/18:daily?segT+rowN*1.2:runT,diff=Math.min(1,el/240),r=R();let extra=0,free=1;
  const pV=sea===2?.24:sea===3?.12:el>60?.07:0,pP=sea===1?.2:.11;
  if(r<pV){const a=ri(2);addVirus(d,a);free=a===0?2:0;for(let i=-1;i<3;i++)addTicket(d+i*2.4,free);}
@@ -618,7 +622,7 @@ const bars=[...$('year').querySelectorAll('u')];
 function hudUpdate(){if(multi){raceHud();return;}$('scoreL').textContent=tr('Score');$('lives').hidden=false;$('score').textContent=score();$('sname').textContent=SEASONS[season].name;$('clock').textContent=mmss(T);const y=T%YEAR;bars.forEach((b,i)=>{const a=SEASONS[i].start,e=i<3?SEASONS[i+1].start:YEAR;b.style.width=Math.max(0,Math.min(1,(y-a)/(e-a)))*100+'%';});
  $('tick').textContent=tickets;$('mult').textContent=mult()>1?'×'+mult():'';const L=$('lives');if(L.children.length!==maxLives())L.innerHTML='<i></i>'.repeat(maxLives());[...L.children].forEach((e,i)=>e.classList.toggle('ko',i>=lives));$('pShield').hidden=!shield;$('pWifi').hidden=wifiT<=0;}
 const MIS=[['Résous {n} tickets','ticket',25],['Saute {n} firewalls','wall',3],['Prends {n} fibres optiques','pad',2],['Passe {n} coupures réseau','gap',3],['Évite {n} pannes matérielles','block',10],['Envole-toi sur {n} rampes','ramp',2],['Échappe à {n} virus','virus',3]];
-function newMission(){const pool=MIS.filter(m=>(!mission||m[1]!==mission.k)&&(m[1]!=='virus'||season>=2));R=rngFor('mission'+misN);const m=pick(pool);R=Math.random;misN++;mission={k:m[1],n:Math.round(m[2]*(1+misN*.15)),base:stats[m[1]]||0,id:1040+misN};mission.txt=tr(m[0],{n:mission.n});$('mission').classList.remove('done');misShow();}
+function newMission(){const pool=MIS.filter(m=>(!mission||m[1]!==mission.k)&&(m[1]!=='virus'||season>=2&&!daily));R=rngFor('mission'+misN);const m=pick(pool);R=Math.random;misN++;mission={k:m[1],n:Math.round(m[2]*(1+misN*.15)),base:stats[m[1]]||0,id:1040+misN};mission.txt=tr(m[0],{n:mission.n});$('mission').classList.remove('done');misShow();}
 function misShow(){if(multi)return;if(mission)$('mission').textContent=tr('Ticket #{i} : {t} ({a}/{n})',{i:mission.id,t:mission.txt,a:Math.min(mission.n,(stats[mission.k]||0)-mission.base),n:mission.n});}
 function count(k){if(multi)return;stats[k]=(stats[k]||0)+1;if(!mission||mission.done||k!==mission.k)return;misShow();if(stats[k]-mission.base>=mission.n){mission.done=true;const g=100+misN*25;bonus+=g;$('mission').textContent=tr('Ticket #{i} résolu : +{g} points',{i:mission.id,g});$('mission').classList.add('done');misWait=2.5;tone(784,.12);tone(1175,.25,'triangle',.2,0,.1);}}
 
@@ -633,13 +637,21 @@ function virusMove(th,dt,z){const h=heat(),ttc=-z/Math.max(8,speed);if(ttc<.5)re
   else{const g=pick(LANES.filter(x=>Math.abs(x-th.x)>.5&&(h>.6||Math.abs(x-th.x)<2)));
    if(R()<h*.35){th.back=th.tx;th.tx=(th.x+g)/2;th.hop=.16;}else{th.tx=g;th.hop=rnd(.35,1.1-h*.5);}}}
  const m=(4+h*5)*dt;th.x+=Math.max(-m,Math.min(m,th.tx-th.x));}
-function resetWorld(sea){clearWorld();season=sea;T=SEASONS[sea].start;endT=T+LEN[sea];runT=0;cineT=0;portal=null;portG.visible=false;endBoss();bossDone=false;patch=null;patchNext=40;patchN=segN=segT=0;flA=0;setSeasonNow(sea);traveled=0;decoIn=decoOut=propN=cableN=chunkN=-10;gateN=ZONE_LEN;for(let i=0;i<WN;i++)wxReset(i,true);spawnScenery();
+function resetWorld(sea){clearWorld();season=sea;T=SEASONS[sea].start;endT=T+LEN[sea];runT=0;cineT=0;portal=null;portG.visible=false;endBoss();bossDone=false;miniDone=false;tuto=null;$('tip').hidden=true;patch=null;patchNext=MINI_IN+MINI_LEN+1;patchN=segN=segT=0;flA=0;setSeasonNow(sea);traveled=0;decoIn=decoOut=propN=cableN=chunkN=-10;gateN=ZONE_LEN;for(let i=0;i<WN;i++)wxReset(i,true);spawnScenery();
  cp.set(0,0,0);car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);car.visible=true;lane=1;vy=0;boostT=0;wifiT=0;shield=false;inv=0;speed=8;}
 // jour en temps universel : il change au même instant pour tout le monde
 const today=()=>new Date().toISOString().slice(0,10);
 const dayBest=()=>{try{const q=JSON.parse(store.get('daily','null'));return q&&q.score>0?q:null;}catch(e){return null;}};
 function startDaily(){const day=today();daily={day,sea:Date.parse(day)/864e5%4};setCar(0);startRun();say(tr('Défi du jour'),tr('La même course pour tous'));}
-function startRun(){audio();multi=null;newRec=false;$('mission').hidden=false;resetWorld(daily?daily.sea:startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
+// première partie : trois gestes à apprendre ; le temps s'arrête devant l'obstacle jusqu'au bon geste
+function startTuto(){tuto={i:0,s:[{k:'side',d:40},{k:'jump',d:75},{k:'drop',d:105}]};addBlock(40,1);addWall(75,[0,1,2]);for(const l of [0,1,2])addRamp(105,l);nextRow=150;}
+const TIPS=matchMedia('(pointer:coarse)').matches?{side:tr('Glisse sur le côté'),jump:tr('Glisse vers le haut'),drop:tr('Glisse vers le bas')}:{side:tr('Appuie sur ← ou →'),jump:tr('Appuie sur ↑'),drop:tr('Appuie sur ↓')};
+function tutoHold(){const q=tuto.s[tuto.i],z=q.d-traveled;
+ if(q.k==='side')q.ok=lane!==1;else if(q.k==='jump'){if(z<8&&(cp.y>.1||jumpBuf>0))q.ok=true;}else if(vy<=-13&&cp.y>.05)q.ok=true;
+ if(z<(q.k==='drop'?-16:-2)){if(++tuto.i===tuto.s.length){tuto=null;store.set('tuto','1');say(tr('Bravo !'),tr('À toi de jouer'),2);}$('tip').hidden=true;return false;}
+ const tip=$('tip');tip.hidden=q.ok||z>30;if(!tip.hidden){tip.firstChild.textContent={side:'↔',jump:'↑',drop:'↓'}[q.k];tip.lastChild.textContent=TIPS[q.k];}
+ return !q.ok&&(q.k==='side'?z<9&&z>0:q.k==='jump'?z<4.5&&z>0:cp.y>1.5&&vy<3);}
+function startRun(){audio();multi=null;newRec=false;$('mission').hidden=false;resetWorld(daily?daily.sea:startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;if(!daily&&best<=0&&store.get('tuto','0')!=='1')startTuto();curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
 const NAMES={monitor:tr('Erreur critique'),printer:tr('Bourrage papier'),server:tr('Serveur en panne'),wall:tr('Bloqué par le firewall'),virus:tr('Poste infecté'),gap:tr('Coupure réseau'),bomb:tr('Fichiers chiffrés')};
 function hit(th){
  if(th.type==='block'&&(boostT>0||shield)){knock(th);if(boostT<=0){shield=false;inv=1;say(tr('Antivirus utilisé'),'',1.2);}bonus+=20;noise(1800,.35);return;}
@@ -660,7 +672,7 @@ function gameOver(){state='over';saveRun();const s=score();
 
  const c=30*2**restores;$('restore').textContent=tr('Restaurer le backup ({c} tickets)',{c});$('restore').disabled=tickets<c;show('over');}
 function restore(){const c=30*2**restores;if(tickets<c)return;tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say(tr('Backup restauré'),'',1.5);chime();}
-function setPause(p){$('resume').textContent=multi?tr('Reprendre (la course continue !)'):tr('Reprendre');if(p&&state==='play'){state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
+function setPause(p){$('resume').textContent=multi?tr('Reprendre (la course continue !)'):tr('Reprendre');if(p&&state==='play'){$('tip').hidden=true;state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
 function toMenu(){if(state==='pause')saveRun();if(daily){daily=null;setCar(selCar);}leaveSalon();resetWorld(startSea);state='menu';show('start');}
 /* portail */
 function openPortal(){const n=(season+1)%4;portal={d:multi?multi.nextP:traveled+VIEW+4,n};if(multi)multi.nextP+=LEG;for(const m of seasonals)if(m.tints)m.u.tB.value.copy(m.tints[n]);U.uSnowB.value=SEASONS[n].snow;U.uWave.value.copy(WAVE_COL[n]);
@@ -670,23 +682,23 @@ function crossPortal(){const n=portal.n,s=SEASONS[n];season=n;portal.done=true;i
  for(let i=0;i<WN;i++)wxReset(i,true);for(let i=0;i<30;i++)puff(cp.x+rnd(-3,3),rnd(.3,4),rnd(-8,2),pick(WX[n].c),rnd(-3,3),rnd(0,4),rnd(2,8),1.5,.3,1.3,.8,3);
  bonus+=200;if(lives<maxLives())lives++;say(n===0?tr('Bonne année !'):tr('{s} !',{s:s.name}),s.msg,3);chime();noise(900,.4);buzz(60);}
 /* boss */
-function startBoss(){const n=season,h=3+n,o=new THREE.Group();o.add(mk(bossG[n],M.obj,1));const orb=new THREE.Group();for(let i=0;i<8;i++){const b=mk(OB.virus,M.obj);b.scale.setScalar(.5);b.position.set(Math.cos(i*.785)*1.7,0,Math.sin(i*.785)*1.7);orb.add(b);}o.add(orb);o.scale.setScalar(2.2);scene.add(o);
- boss={o,orb,hp:h,max:h,x:0,tx:0,z:-90,atk:2.2,key:3,hurt:0,shots:[],t:0,out:0,last:'',plan:[],n:1,lane:-1,mad:false,rA:rngFor('boss'+Math.floor(T/YEAR)+season),rK:rngFor('key'+Math.floor(T/YEAR)+season)};bossDone=true;$('bossN').textContent=tr('Boss : {b}',{b:BOSSES[n][0]});$('boss').classList.add('on');bossBar();say(tr('{s} !',{s:BOSSES[n][0]}),tr('Attrape les clés pour le déchiffrer'),2.6);tone(110,.8,'sawtooth',.25,55);buzz([80,60,80]);}
+function startBoss(mini=false){const n=mini?4:season,h=mini?2:3+n,name=BOSSES[n][0],o=new THREE.Group();o.add(mk(bossG[n],M.obj,1));const orb=new THREE.Group();for(let i=0;i<8;i++){const b=mk(OB.virus,M.obj);b.scale.setScalar(.5);b.position.set(Math.cos(i*.785)*1.7,0,Math.sin(i*.785)*1.7);orb.add(b);}o.add(orb);o.scale.setScalar(mini?1.5:2.2);scene.add(o);
+ const id=mini?'mini':Math.floor(T/YEAR)+''+season;boss={mini,name,o,orb,hp:h,max:h,x:0,tx:0,z:-90,atk:2.2,key:mini?1.5:3,hurt:0,shots:[],t:0,out:0,last:'',plan:[],n:1,lane:-1,mad:false,rA:rngFor('boss'+id),rK:rngFor('key'+id)};if(mini)miniDone=true;else bossDone=true;$('bossN').textContent=tr('Boss : {b}',{b:name});$('boss').classList.add('on');bossBar();say(tr('{s} !',{s:name}),tr('Attrape les clés pour le déchiffrer'),2.6);tone(110,.8,'sawtooth',.25,55);buzz([80,60,80]);}
 function bossBar(){$('bossB').style.width=boss.hp/boss.max*100+'%';}
 function endBoss(){if(!boss)return;scene.remove(boss.o);boss.shots.forEach(q=>scene.remove(q.m));boss=null;$('boss').classList.remove('on');nextRow=Math.max(nextRow,traveled+60);}
 // Ransomware : suites d'attaques tirées au hasard, jamais deux fois la même d'affilée ; [délai, nombre de voies]
 function bossPlan(b){const p=pick(['rafale','pause','double','simple'].filter(x=>x!==b.last));b.last=p;
  if(p==='rafale')return[[.8,1],[.38,1],[.38,1]];if(p==='pause')return[[rnd(1.6,2.1),2]];if(p==='double')return[[rnd(.8,1.1),2],[rnd(.75,1),1]];return[[rnd(.75,1.3),1]];}
-function bossNext(b){if(season<3)return[(1.35-season*.1)*rnd(1-season*.12,1+season*.12),R()<.2+season*.08?2:1];
+function bossNext(b){if(b.mini)return[rnd(1.7,2.2),1];if(season<3)return[(1.35-season*.1)*rnd(1-season*.12,1+season*.12),R()<.2+season*.08?2:1];
  if(!b.plan.length)b.plan=bossPlan(b);const a=b.plan.shift(),two=Math.max(a[1],b.n)>1;return[Math.max(a[0]*(b.mad?.8:1),two?.7:.36,(two?10:7)/Math.max(8,speed)),a[1]];}
 function bossUpdate(dt,play){const b=boss;b.t+=dt;b.hurt=Math.max(0,b.hurt-dt);
  if(b.out>0){b.out-=dt;b.o.position.z-=(b.win?-6:60)*dt;b.o.position.y+=(b.win?-5:6)*dt;b.o.rotation.z+=dt*(b.win?7:0);b.o.scale.multiplyScalar(b.win?1-dt*.9:1);if(b.out<=0)endBoss();return;}
  b.z+=(-Math.max(21,cruise()*.9)-b.z)*Math.min(1,dt*2);b.x+=(b.tx-b.x)*Math.min(1,dt*3.5);b.o.position.set(b.x+Math.sin(b.hurt*60)*b.hurt*.6,3.5+Math.sin(b.t*2)*.3,b.z);b.o.rotation.y=Math.sin(b.t*1.3)*.25;b.orb.rotation.y+=dt*(b.mad?6:2.2);
  if(play){b.atk-=dt;if(b.atk<=0){R=b.rA;const l=pick([0,1,2].filter(x=>season<3||x!==b.lane));b.lane=l;b.tx=LANES[l];const two=b.n>1?[l,pick([0,1,2].filter(x=>x!==l))]:[l];[b.atk,b.n]=bossNext(b);R=Math.random;for(const q of two){const o=mk(OB.bomb,M.obj,1);o.position.set(b.x,3,0);addThing(o,traveled-b.z,{type:'block',kind:'bomb',x:LANES[q],hw:.42,h:.8,hd:.32,bx:b.x,z0:-b.z});}tone(420,.18,'square',.07,140);}
   b.key-=dt;if(b.key<=0){b.key=b.mad?2.4:2.9;const o=mk(OB.key,M.lightsKey,1);R=b.rK;const l=ri(3);R=Math.random;o.position.x=LANES[l];o.scale.setScalar(1.5);addThing(o,traveled+Math.max(36,cruise()*1.5),{type:'key',x:LANES[l],y:.8});}
-  if(timeLeft()<BOSS_OUT){const k=Math.min(10,tickets);tickets-=k;if(banked>tickets){bank-=banked-tickets;banked=tickets;}b.out=1.2;say(tr('{b} s’échappe',{b:BOSSES[season][0]}),k?tr('Il chiffre {k} tickets',{k}):'',1.8);}}
- for(let i=b.shots.length-1;i>=0;i--){const q=b.shots[i];q.k+=dt*2.4;q.m.position.lerpVectors(q.a,b.o.position,Math.min(1,q.k));q.m.position.y+=Math.sin(Math.min(1,q.k)*3.14)*1.5;if(q.k>=1){scene.remove(q.m);b.shots.splice(i,1);b.hp--;b.hurt=.5;bossBar();if(season===3&&!b.mad&&b.hp>0&&b.hp<=b.max/2){b.mad=true;say(tr('Ransomware en colère !'),tr('Ses attaques accélèrent'),1.8);tone(90,.7,'sawtooth',.25,45);}shake=.25;noise(1200,.5);for(let j=0;j<8;j++)puff(b.o.position.x+rnd(-1,1),b.o.position.y+rnd(-1,1),b.z+1,0xffd23f,rnd(-4,4),rnd(-1,4),2,.7,.5,1.8,.9);
-  if(b.hp<=0){b.out=1.1;b.win=1;const g=400+season*200;bonus+=g;tickets+=15;say(tr('{b} neutralisé !',{b:BOSSES[season][0]}),tr('+{g} points, +15 tickets',{g}),2.6);chime();buzz(150);for(const t of things)if(t.kind==='bomb'&&!t.done)knock(t);b.shots.forEach(x=>scene.remove(x.m));b.shots=[];for(let j=0;j<24;j++)puff(b.o.position.x,b.o.position.y,b.z,pick([0xffd23f,0xff6a10,0xffffff]),rnd(-7,7),rnd(-3,8),rnd(-3,6),1.1,.6,2.6,.95);return;}}}}
+  if(b.mini?b.t>MINI_LEN:timeLeft()<BOSS_OUT){const k=b.mini?0:Math.min(10,tickets);tickets-=k;if(banked>tickets){bank-=banked-tickets;banked=tickets;}b.out=1.2;say(tr('{b} s’échappe',{b:b.name}),k?tr('Il chiffre {k} tickets',{k}):'',1.8);}}
+ for(let i=b.shots.length-1;i>=0;i--){const q=b.shots[i];q.k+=dt*2.4;q.m.position.lerpVectors(q.a,b.o.position,Math.min(1,q.k));q.m.position.y+=Math.sin(Math.min(1,q.k)*3.14)*1.5;if(q.k>=1){scene.remove(q.m);b.shots.splice(i,1);b.hp--;b.hurt=.5;bossBar();if(season===3&&!b.mini&&!b.mad&&b.hp>0&&b.hp<=b.max/2){b.mad=true;say(tr('Ransomware en colère !'),tr('Ses attaques accélèrent'),1.8);tone(90,.7,'sawtooth',.25,45);}shake=.25;noise(1200,.5);for(let j=0;j<8;j++)puff(b.o.position.x+rnd(-1,1),b.o.position.y+rnd(-1,1),b.z+1,0xffd23f,rnd(-4,4),rnd(-1,4),2,.7,.5,1.8,.9);
+  if(b.hp<=0){b.out=1.1;b.win=1;const g=b.mini?150:400+season*200,k=b.mini?5:15;bonus+=g;tickets+=k;say(tr('{b} neutralisé !',{b:b.name}),tr('+{g} points, +{k} tickets',{g,k}),2.6);chime();buzz(150);for(const t of things)if(t.kind==='bomb'&&!t.done)knock(t);b.shots.forEach(x=>scene.remove(x.m));b.shots=[];for(let j=0;j<24;j++)puff(b.o.position.x,b.o.position.y,b.z,pick([0xffd23f,0xff6a10,0xffffff]),rnd(-7,7),rnd(-3,8),rnd(-3,6),1.1,.6,2.6,.95);return;}}}}
 
 /* ---------- commandes ---------- */
 function move(d){if(state==='play'){const n=Math.max(0,Math.min(2,lane+d));if(n!==lane){lane=n;tone(300,.06,'sine',.08,380);}}}
@@ -820,11 +832,13 @@ $('sInv').onclick=async()=>{const u=location.origin+location.pathname+'?s='+salo
 /* ---------- boucle ---------- */
 let t=0,slow=0,nF=0;const look=new THREE.Vector3();
 function update(dt,real=dt){
+ if(tuto&&state==='play'&&tutoHold())dt=real=0;
  t+=dt;net(dt);const play=state==='play';
  if(play){T+=real;runT+=real;const tg=cruise()*(boostT>0?1.45:1);speed+=(tg-speed)*Math.min(1,dt*2.5);boostT=Math.max(0,boostT-dt);wifiT=Math.max(0,wifiT-dt);inv=Math.max(0,inv-dt);ddos=Math.max(0,ddos-dt);
   if(multi&&traveled>=RACE)finishRace();
   const tl=timeLeft();
   if(!portal){if(multi?multi.nextP<RACE&&multi.nextP-traveled<=VIEW+4:tl*speed<=VIEW+4){if(boss&&!boss.out)boss.out=.6;openPortal();}}
+  if(!multi&&!boss&&!miniDone&&!portal&&!patch&&runT>MINI_IN)startBoss(true);
   if(!multi&&!boss&&!bossDone&&!portal&&runT>12&&tl<BOSS_IN&&tl>BOSS_OUT+8)startBoss();
   if(!multi&&!patch&&!boss&&!portal&&runT>patchNext&&tl>BOSS_IN+22)patch={a:nextRow+4,b:nextRow+4+speed*7,on:false};
   if(patch){if(!patch.on&&traveled>patch.a-14){patch.on=true;say(tr('Patch Tuesday !'),tr('Pluie de tickets'),2.2);chime();}if(traveled>patch.b){patch=null;patchNext=runT+80;shield=true;say(tr('Système à jour'),tr('Antivirus offert'),1.6);}}
@@ -838,7 +852,7 @@ function update(dt,real=dt){
   if(z>0&&!portal.done&&play)crossPortal();
   if(z>16){for(const m of seasonals)m.u.tA.value.copy(m.u.tB.value);U.uSnowA.value=U.uSnowB.value;U.uFront.value=-1e4;portal=null;portG.visible=false;}}
  blendAmb(Math.min(1,dt*(cineT>0?3:1.1)));if(boss)bossUpdate(dt,play);
- spawnScenery();if(play){const hold=boss||multi&&nextRow>RACE-25||(!multi&&!bossDone&&!portal&&runT>4&&timeLeft()<BOSS_IN+6&&timeLeft()>BOSS_OUT+8);if(hold)nextRow=Math.max(nextRow,traveled+VIEW-25);else while(nextRow<traveled+VIEW-25){if(portal&&nextRow>portal.d-16&&nextRow<portal.d+48)nextRow=portal.d+48;
+ spawnScenery();if(play){const hold=boss||!multi&&!miniDone&&runT>MINI_IN-7||multi&&nextRow>RACE-25||(!multi&&!bossDone&&!portal&&runT>4&&timeLeft()<BOSS_IN+6&&timeLeft()>BOSS_OUT+8);if(hold)nextRow=Math.max(nextRow,traveled+VIEW-25);else while(nextRow<traveled+VIEW-25){if(portal&&nextRow>portal.d-16&&nextRow<portal.d+48)nextRow=portal.d+48;
   if(daily&&portal&&!portal.seg&&nextRow>portal.d){portal.seg=true;segN++;segT+=LEN[season];rowN=0;}
   rowKey=patch&&!patch.sp&&nextRow>=patch.a?'patch'+patchN++:'row'+segN+'.'+rowN;R=multi?multi.rng:rngFor(rowKey);nextRow=spawnRow(nextRow);R=Math.random;}}
  // physique
@@ -899,7 +913,7 @@ function prewarm(){const g=new THREE.Group(),b=new THREE.BoxGeometry(.01,.01,.01
  scene.add(g);draw();scene.remove(g);b.dispose();portG.visible=v;shieldM.visible=w;}
 resetWorld(0);prewarm();requestAnimationFrame(frame);
 {const b=$('play');b.disabled=$('day').disabled=false;b.textContent=tr('Jouer');}
-window.__mb={get s(){return{state,T,runT,season,lives,tickets,speed,traveled,x:cp.x,y:cp.y,lane,boostT,score:score(),n:things.length}},get things(){return things},startRun,jump,move,update,draw,manual(){manual=true},time(v){T=v},put(d){traveled=d;clearWorld();decoIn=decoOut=propN=cableN=chunkN=d-10;gateN=Math.ceil(d/ZONE_LEN)*ZONE_LEN;nextRow=d+35;spawnScenery();},give(n){lives=n},get boss(){return boss},get pxr(){return pxr},get progs(){return renderer.info.programs.length},get portal(){return portal},info:renderer.info,bank(v){bank=v},car:setCar,get ghosts(){return [...ghosts.values()].map(g=>[+g.d.toFixed(1),+g.x.toFixed(2)])},get rank(){return ranking().map(q=>[q.n,+q.d.toFixed(0),q.f])},post(v){post=v},timeLeft,startDaily,fn:{addBlock,addWall,addVirus,addGap,addRamp,addPad,addPower},renderer};
+window.__mb={get s(){return{state,T,runT,season,lives,tickets,speed,traveled,x:cp.x,y:cp.y,lane,boostT,score:score(),n:things.length}},get things(){return things},startRun,jump,move,update,draw,manual(){manual=true},time(v){T=v},put(d){traveled=d;clearWorld();decoIn=decoOut=propN=cableN=chunkN=d-10;gateN=Math.ceil(d/ZONE_LEN)*ZONE_LEN;nextRow=d+35;spawnScenery();},give(n){lives=n},get boss(){return boss},get pxr(){return pxr},get progs(){return renderer.info.programs.length},get portal(){return portal},info:renderer.info,bank(v){bank=v},best(v){best=v},car:setCar,get ghosts(){return [...ghosts.values()].map(g=>[+g.d.toFixed(1),+g.x.toFixed(2)])},get rank(){return ranking().map(q=>[q.n,+q.d.toFixed(0),q.f])},post(v){post=v},timeLeft,startDaily,fn:{addBlock,addWall,addVirus,addGap,addRamp,addPad,addPower},renderer};
 }
 </script>
 </body>

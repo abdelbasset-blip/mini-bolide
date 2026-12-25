@@ -62,10 +62,13 @@ const DICT={
 "Wi-Fi renforcé":["واي فاي أقوى","Wi-Fi boosted"],"Les tickets viennent à toi":["التذاكر تأتي إليك","Tickets come to you"],"Backup récupéré":["وجدت نسخة احتياطية","Backup found"],"+1 disque":["قرص إضافي","+1 disk"],
 "Patch Tuesday !":["يوم التحديثات!","Patch Tuesday!"],"Pluie de tickets":["مطر من التذاكر","It's raining tickets"],"Système à jour":["النظام محدّث","System up to date"],
 "{s} en approche":["{s} يقترب","{s} is coming"],"Traverse le portail":["اعبر البوابة","Go through the portal"],"Bonne année !":["سنة سعيدة!","Happy new year!"],"{s} !":["{s}!","{s}!"],
+// première partie
+"Glisse sur le côté":["اسحب إلى الجانب","Swipe sideways"],"Glisse vers le haut":["اسحب للأعلى","Swipe up"],"Glisse vers le bas":["اسحب للأسفل","Swipe down"],
+"Appuie sur ← ou →":["اضغط على سهم جانبي","Press ← or →"],"Appuie sur ↑":["اضغط على السهم ↑","Press ↑"],"Appuie sur ↓":["اضغط على السهم ↓","Press ↓"],"Bravo !":["أحسنت!","Well done!"],"À toi de jouer":["الآن دورك","Now it's your turn"],
 // boss
 "Adware":["برنامج الإعلانات","Adware"],"Cheval de Troie":["حصان طروادة","Trojan Horse"],"Phishing":["التصيّد","Phishing"],"Ransomware":["فيروس الفدية","Ransomware"],
 "Boss : {b}":["الزعيم: {b}","Boss: {b}"],"Attrape les clés pour le déchiffrer":["اجمع المفاتيح لفك التشفير","Grab the keys to decrypt it"],"{b} s’échappe":["{b} يهرب","{b} escapes"],"Il chiffre {k} tickets":["شفّر {k} من تذاكرك","It encrypts {k} tickets"],
-"Ransomware en colère !":["فيروس الفدية غاضب!","Ransomware is angry!"],"Ses attaques accélèrent":["هجماته أصبحت أسرع","Its attacks speed up"],"{b} neutralisé !":["هزمت {b}!","{b} defeated!"],"+{g} points, +15 tickets":["+{g} نقطة، +15 تذكرة","+{g} points, +15 tickets"],
+"Ransomware en colère !":["فيروس الفدية غاضب!","Ransomware is angry!"],"Ses attaques accélèrent":["هجماته أصبحت أسرع","Its attacks speed up"],"{b} neutralisé !":["هزمت {b}!","{b} defeated!"],"+{g} points, +{k} tickets":["+{g} نقطة، التذاكر +{k}","+{g} points, +{k} tickets"],"Spam":["البريد المزعج","Spam"],
 // missions (en arabe, le nombre est déjà dans « 0/{n} »)
 "Ticket #{i} : {t} ({a}/{n})":["المهمة {i}: {t} ({a}/{n})","Ticket #{i}: {t} ({a}/{n})"],"Ticket #{i} résolu : +{g} points":["تمت المهمة {i}: +{g} نقطة","Ticket #{i} solved: +{g} points"],
 "Résous {n} tickets":["اجمع التذاكر","Solve {n} tickets"],"Saute {n} firewalls":["اقفز فوق جدران الحماية","Jump over {n} firewalls"],"Prends {n} fibres optiques":["مرّ فوق الألياف الضوئية","Take {n} fibre pads"],"Passe {n} coupures réseau":["تجاوز انقطاعات الشبكة","Clear {n} network outages"],"Évite {n} pannes matérielles":["تجنّب الأجهزة المعطّلة","Dodge {n} hardware failures"],"Envole-toi sur {n} rampes":["اقفز من المنحدرات","Fly off {n} ramps"],"Échappe à {n} virus":["اهرب من الفيروسات","Escape {n} viruses"]
