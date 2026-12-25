@@ -1,0 +1,2 @@
+{"name":"Mini Bolide","short_name":"Mini Bolide","description":"Course RC, édition Helpdesk","id":"./","start_url":"./","scope":"./","display":"standalone","background_color":"#e9d3a0","theme_color":"#1d43c9","categories":["games"],
+"icons":[{"src":"icons/192.png","sizes":"192x192","type":"image/png"},{"src":"icons/512.png","sizes":"512x512","type":"image/png"},{"src":"icons/512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

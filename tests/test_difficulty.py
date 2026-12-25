@@ -1,13 +1,11 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
-THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, friends race. Usage: python3 tests/test_difficulty.py
+The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
-import mimetypes, os, pathlib, re, shutil, sys
+import http.server, mimetypes, os, pathlib, re, shutil, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-THREE = pathlib.Path(sys.argv[1]).resolve()
 SRC = (ROOT / "index.html").read_text()
-DICT = (ROOT / "lang.js").read_text()
 
 JS = r"""
 window.H = {
@@ -29,17 +27,10 @@ window.H = {
 };
 """
 
-def serve(route):
-    u = route.request.url
-    if u.endswith("/lang.js"):
-        return route.fulfill(body=DICT, content_type="text/javascript")
-    if u.startswith("http://game.test/"):
-        return route.fulfill(body=SRC, content_type="text/html")
-    m = re.search(r"three@[\d.]+/(.+?)(\?|$)", u)
-    if m and (THREE / m[1]).is_file():
-        f = THREE / m[1]
-        return route.fulfill(body=f.read_bytes(), content_type=mimetypes.guess_type(f.name)[0] or "text/javascript",
-                             headers={"Access-Control-Allow-Origin": "*"})
+def serve(route):  # everything the game needs is in the repo; anything else is refused
+    f = ROOT / (re.sub(r"[?#].*", "", route.request.url.removeprefix("http://game.test/")) or "index.html")
+    if route.request.url.startswith("http://game.test/") and f.is_file():
+        return route.fulfill(body=f.read_bytes(), content_type="text/javascript" if f.suffix == ".js" else mimetypes.guess_type(f.name)[0] or "text/plain")
     route.abort()
 
 def peak(path):  # fastest sideways move, m/s
@@ -223,6 +214,34 @@ with sync_playwright() as p:
     pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
     check("language button works and is remembered", pa.inner_text("#play") == "Play" and pa.evaluate("document.documentElement.dir") == "ltr", pa.inner_text("#play"))
     ctx.close()
+
+    # offline: a real local server, then none; a new version shows at the next visit
+    web = {"v": "", "up": True, "hits": []}
+    class Web(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a): super().__init__(*a, directory=str(ROOT))
+        def log_message(self, *a): pass
+        def do_GET(self):
+            web["hits"].append(self.path)
+            if not web["up"]: return self.connection.close()
+            if self.path.split("?")[0] != "/": return super().do_GET()
+            body = SRC.replace("<title>", "<title>"+web["v"]).encode()
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "max-age=600"); self.end_headers(); self.wfile.write(body)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Web); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    home = f"http://localhost:{srv.server_port}/"; ctx = b.new_context(viewport={"width": 320, "height": 640}, locale="ar-DZ"); po = ctx.new_page(); po.set_default_timeout(60000)
+    po.on("pageerror", lambda e: errs.append(str(e))); other = []; po.on("request", lambda q: other.append(q.url) if not q.url.startswith((home, "data:", "blob:")) else None)
+    po.goto(home); po.wait_for_function(ready); po.evaluate("navigator.serviceWorker.ready.then(()=>{__mb.manual()})")
+    po.evaluate("caches.open('other-project')"); missing = po.evaluate("""async()=>{ const c=await caches.open('mb-1'), bad=[]; for(const e of performance.getEntriesByType('resource')) if(!await c.match(e.name)&&!e.name.endsWith('sw.js')) bad.push(e.name); return bad; }""")
+    web["v"] = "v2 "; po.reload(); po.wait_for_function(ready); new = po.title()
+    web["up"] = False; ctx.set_offline(True); po.goto(home+"?d=4200&j=2020-01-01"); po.wait_for_function(ready)
+    off = po.evaluate("""async()=>{ __mb.manual(); await document.fonts.ready; __mb.startRun(); for(let i=0;i<60;i++) __mb.update(1/60);
+      return [__mb.s.state, document.title, document.documentElement.lang, document.fonts.check("20px Lalezar",'ا'), document.getElementById('sub').textContent.includes('صديقك')]; }""")
+    check("offline: starts without internet, needs no other site, updates at once", not missing and not other and new.startswith("v2") and off == ["play", new, "ar", True, True], [missing, other, new, off])
+    # a record made offline is sent when the connection comes back
+    sent = po.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), n=[]; localStorage.setItem('mb2_nick','x'); localStorage.setItem('mb2_pub','1');
+      $('pauseB').click(); $('quit').click(); await w(300); const a=localStorage.getItem('mb2_todo'); window.fetch=async(u,o)=>{ n.push(u.split('/').pop()); return new Response(null,{status:204}); };
+      dispatchEvent(new Event('online')); await w(100); dispatchEvent(new Event('online')); await w(100); return [a,n,localStorage.getItem('mb2_todo')]; }""")
+    check("offline: record sent once when the connection returns", sent == ["1", ["submit_score"], "0"], sent)
+    ctx.close(); srv.shutdown()
 
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
