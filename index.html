@@ -8,8 +8,8 @@
 <meta name="description" content="Course RC entre amis : résous les tickets, évite les pannes, traverse les 4 saisons.">
 <meta property="og:title" content="Mini Bolide"><meta property="og:image" content="https://abdelbasset-blip.github.io/mini-bolide/thumb.jpg">
 <meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1d43c9">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Lalezar&family=Cairo:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/192.png">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: arcade joyeux, humour de helpdesk
    IDEA: la voiture RC du support IT traverse un jardin géant où poussent des serveurs
@@ -210,7 +210,7 @@ const SUPABASE_URL='https://gebtedcqlqusrrbttbho.supabase.co', SUPABASE_KEY='sb_
 })();
 </script>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three-0.160.0/three.module.min.js","three/addons/":"./vendor/three-0.160.0/addons/"}}
 </script>
 <script>setTimeout(()=>{const b=document.getElementById('play');if(b.disabled)b.textContent=tr('Connexion trop lente…')},20000)</script>
 <script type="module">
@@ -754,10 +754,12 @@ let pid=store.get('pid','');if(!/^[0-9a-f-]{36}$/.test(pid)){const h=[...crypto.
 const late=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('delai')),ms))]);
 async function rpc(fn,body){const q=await late(fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:true,headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:pid,...body})}),10000);if(!q.ok)throw new Error(q.status);return q.status===204?null:q.json();}
 // envoi automatique seulement après un premier envoi volontaire (pub)
-async function sendScore(){const name=store.get('nick','');if(!name||store.get('pub','0')!=='1')return;let i={};try{i=JSON.parse(store.get('bestInfo','{}'));}catch(e){}
+async function sendScore(){const name=store.get('nick','');if(!name||store.get('pub','0')!=='1')return;store.set('todo','1');let i={};try{i=JSON.parse(store.get('bestInfo','{}'));}catch(e){}
  const q=dayBest(),jobs=[];if(best>0)jobs.push(rpc('submit_score',{p_name:name,p_score:best,p_season:i.season||0,p_up:i.up||0,p_car:i.car||0}));
  if(q&&Date.now()-Date.parse(q.day)<2*864e5)jobs.push(rpc('submit_daily',{p_day:q.day,p_name:name,p_score:q.score,p_season:q.season,p_up:q.up}));
- await Promise.all(jobs);}
+ await Promise.all(jobs);store.set('todo','0');}
+// record fait hors ligne : envoyé quand la connexion revient
+const retry=()=>{if(store.get('todo','0')==='1')sendScore().catch(()=>{});};addEventListener('online',retry);retry();
 let bDay=true,bReq=0;
 async function board(){const L=$('bList'),I=$('bInfo'),day=bDay,req=++bReq,q=dayBest();press($('bTab'),day?0:1);L.textContent='';I.textContent=tr('Chargement…');$('nick').value=store.get('nick','');
  try{const d=await(day?rpc('top_daily',{p_day:today()}):rpc('top_scores',{}));if(req!==bReq)return;
@@ -931,6 +933,7 @@ function prewarm(){const g=new THREE.Group(),b=new THREE.BoxGeometry(.01,.01,.01
  g.position.set(0,1,-3);const v=portG.visible,w=shieldM.visible;portG.visible=shieldM.visible=true;const c=portG.children.map(o=>(o.frustumCulled=false,o));if(!c[2].material.map){c[2].material.map=signTex[0];c[2].material.needsUpdate=true;}for(const q of signTex)renderer.initTexture(q);
  scene.add(g);draw();scene.remove(g);b.dispose();portG.visible=v;shieldM.visible=w;}
 resetWorld(0);prewarm();requestAnimationFrame(frame);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 {const b=$('play');b.disabled=$('day').disabled=false;b.textContent=tr('Jouer');}
 window.__mb={get s(){return{state,T,runT,season,lives,tickets,speed,traveled,x:cp.x,y:cp.y,lane,boostT,score:score(),n:things.length}},get things(){return things},startRun,jump,move,update,draw,manual(){manual=true},time(v){T=v},put(d){traveled=d;clearWorld();decoIn=decoOut=propN=cableN=chunkN=d-10;gateN=Math.ceil(d/ZONE_LEN)*ZONE_LEN;nextRow=d+35;spawnScenery();},give(n){lives=n},get boss(){return boss},get pxr(){return pxr},get progs(){return renderer.info.programs.length},get portal(){return portal},info:renderer.info,bank(v){bank=v},best(v){best=v},car:setCar,get ghosts(){return [...ghosts.values()].map(g=>[+g.d.toFixed(1),+g.x.toFixed(2)])},get rank(){return ranking().map(q=>[q.n,+q.d.toFixed(0),q.f])},post(v){post=v},timeLeft,startDaily,fn:{addBlock,addWall,addVirus,addGap,addRamp,addPad,addPower},renderer};
 }
