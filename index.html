@@ -128,7 +128,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 <div class="screen" id="start"><div class="card">
   <div class="seg lang" id="langSel" role="group" aria-label="Langue"><button lang="ar">العربية</button><button lang="en">English</button><button lang="fr">Français</button></div>
   <h1>Mini Bolide</h1>
-  <p>Édition Helpdesk : résous les tickets, évite les pannes, tiens toute l'année.</p>
+  <p id="sub">Édition Helpdesk : résous les tickets, évite les pannes, tiens toute l'année.</p>
   <div class="lab" id="l1">Saison de départ</div>
   <div class="seg" id="seaSel" role="group" aria-labelledby="l1"><button aria-pressed="true">Printemps</button><button aria-pressed="false">Été</button><button aria-pressed="false">Automne</button><button aria-pressed="false">Hiver</button></div>
   <div class="keys"><span>Glisser ← →</span><span>changer de voie</span><span>Glisser ↑ ou toucher</span><span>sauter</span><span>Glisser ↓</span><span>retomber vite</span><span>Clavier</span><span>flèches, Espace, P = pause</span></div>
@@ -182,7 +182,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   <button class="btn alt" id="restore"></button>
   <button class="btn alt" id="oDay" hidden>Classement du jour</button>
   <button class="btn" id="again">Rejouer</button>
-  <button class="btn alt" id="menuB">Menu</button>
+  <div class="two"><button class="btn alt" id="share" style="background:#a8327a;box-shadow:0 5px 0 #6f1c4f">Partager</button><button class="btn alt" id="menuB">Menu</button></div>
 </div></div>
 
 <script>trPage();</script>
@@ -642,16 +642,17 @@ function resetWorld(sea){clearWorld();season=sea;T=SEASONS[sea].start;endT=T+LEN
 // jour en temps universel : il change au même instant pour tout le monde
 const today=()=>new Date().toISOString().slice(0,10);
 const dayBest=()=>{try{const q=JSON.parse(store.get('daily','null'));return q&&q.score>0?q:null;}catch(e){return null;}};
-function startDaily(){const day=today();daily={day,sea:Date.parse(day)/864e5%4};setCar(0);startRun();say(tr('Défi du jour'),tr('La même course pour tous'));}
+const needTuto=()=>best<=0&&!dayBest()&&store.get('tuto','0')!=='1';
+function startDaily(){if(needTuto()){daily=null;startRun();tuto.next=startDaily;return;}const day=today();daily={day,sea:Date.parse(day)/864e5%4};setCar(0);startRun();say(tr('Défi du jour'),tr('La même course pour tous'));}
 // première partie : trois gestes à apprendre ; le temps s'arrête devant l'obstacle jusqu'au bon geste
 function startTuto(){tuto={i:0,s:[{k:'side',d:40},{k:'jump',d:75},{k:'drop',d:105}]};addBlock(40,1);addWall(75,[0,1,2]);for(const l of [0,1,2])addRamp(105,l);nextRow=150;}
 const TIPS=matchMedia('(pointer:coarse)').matches?{side:tr('Glisse sur le côté'),jump:tr('Glisse vers le haut'),drop:tr('Glisse vers le bas')}:{side:tr('Appuie sur ← ou →'),jump:tr('Appuie sur ↑'),drop:tr('Appuie sur ↓')};
 function tutoHold(){const q=tuto.s[tuto.i],z=q.d-traveled;
  if(q.k==='side')q.ok=lane!==1;else if(q.k==='jump'){if(z<8&&(cp.y>.1||jumpBuf>0))q.ok=true;}else if(vy<=-13&&cp.y>.05)q.ok=true;
- if(z<(q.k==='drop'?-16:-2)){if(++tuto.i===tuto.s.length){tuto=null;store.set('tuto','1');say(tr('Bravo !'),tr('À toi de jouer'),2);}$('tip').hidden=true;return false;}
+ if(z<(q.k==='drop'?-16:-2)){if(++tuto.i===tuto.s.length){const next=tuto.next;tuto=null;store.set('tuto','1');if(next)next();else say(tr('Bravo !'),tr('À toi de jouer'),2);}$('tip').hidden=true;return false;}
  const tip=$('tip');tip.hidden=q.ok||z>30;if(!tip.hidden){tip.firstChild.textContent={side:'↔',jump:'↑',drop:'↓'}[q.k];tip.lastChild.textContent=TIPS[q.k];}
  return !q.ok&&(q.k==='side'?z<9&&z>0:q.k==='jump'?z<4.5&&z>0:cp.y>1.5&&vy<3);}
-function startRun(){audio();multi=null;newRec=false;$('mission').hidden=false;resetWorld(daily?daily.sea:startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;if(!daily&&best<=0&&store.get('tuto','0')!=='1')startTuto();curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
+function startRun(){audio();multi=null;newRec=false;$('mission').hidden=false;resetWorld(daily?daily.sea:startSea);speed=13;lives=maxLives();banked=0;tickets=streak=bonus=dist=restores=rowN=misN=0;stats={};mission=null;newMission();nextRow=45;if(!daily&&needTuto())startTuto();curZone=0;state='play';show(null);hudUpdate();say(SEASONS[season].name,ZONES[0]);}
 const NAMES={monitor:tr('Erreur critique'),printer:tr('Bourrage papier'),server:tr('Serveur en panne'),wall:tr('Bloqué par le firewall'),virus:tr('Poste infecté'),gap:tr('Coupure réseau'),bomb:tr('Fichiers chiffrés')};
 function hit(th){
  if(th.type==='block'&&(boostT>0||shield)){knock(th);if(boostT<=0){shield=false;inv=1;say(tr('Antivirus utilisé'),'',1.2);}bonus+=20;noise(1800,.35);return;}
@@ -670,7 +671,22 @@ function gameOver(){state='over';saveRun();const s=score();
  $('why').textContent=NAMES[why];$('oSea').textContent=tr(T>=YEAR?'Arrivé en {s}, année {y}':'Arrivé en {s}',{s:SEASONS[season].name.toLowerCase(),y:Math.floor(T/YEAR)+1});$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=daily?newRec?tr('Ton meilleur score du jour !'):tr('Ton meilleur du jour : {b}',{b:(dayBest()||{}).score||0}):newRec?tr('Nouveau record !'):tr('Record : {b}',{b:best});
  $('oDay').hidden=!daily;$('restore').hidden=!!daily; // pas de reprise payante dans le défi : même règle pour tous
 
- const c=30*2**restores;$('restore').textContent=tr('Restaurer le backup ({c} tickets)',{c});$('restore').disabled=tickets<c;show('over');}
+ const c=30*2**restores;$('restore').textContent=tr('Restaurer le backup ({c} tickets)',{c});$('restore').disabled=tickets<c;show('over');shareCard();}
+/* partage : l'image est faite sur le téléphone dès la fin de partie, pour être prête quand on touche le bouton */
+let card=null;
+function shareCard(){const s=score(),day=daily&&daily.day,N=1080,c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=N;
+ const u=location.origin+location.pathname+(day?`?d=${s}&j=${day}`:''),my=card={url:u,text:tr(day?'J’ai fait {s} au défi du jour de Mini Bolide. Tu peux me battre ?':'J’ai fait {s} à Mini Bolide. Tu peux me battre ?',{s}),file:null};
+ draw();const v=$('c'),k=Math.max(N/v.width,N/v.height);g.drawImage(v,(N-v.width*k)/2,(N-v.height*k)/2,v.width*k,v.height*k);
+ g.fillStyle='rgba(20,14,40,.55)';g.fillRect(0,0,N,N);g.textAlign='center';g.direction=LANG==='ar'?'rtl':'ltr';
+ const t=(x,y,z,col)=>{g.font=z+'px '+FT;g.fillStyle='rgba(0,0,0,.45)';g.fillText(x,N/2,y+z*.06,N-100);g.fillStyle=col;g.fillText(x,N/2,y,N-100);};
+ t('Mini Bolide',170,110,'#fff');if(day)t(tr('Défi du jour')+' · '+day.split('-').reverse().join('/'),280,58,'#ffd84d');
+ t(String(s),600,270,'#fff');t(SEASONS[season].name+' · '+mmss(runT),715,62,'#fff');t(tr('Tu peux me battre ?'),900,84,'#ffd84d');t(location.host+location.pathname.replace(/\/$/,''),1010,40,'#fff');
+ c.toBlob(b=>{if(b)my.file=new File([b],'mini-bolide.jpg',{type:'image/jpeg'});},'image/jpeg',.9);}
+async function share(){const q=card,b=$('share');if(!q)return;const say2=m=>{b.textContent=m;setTimeout(()=>b.textContent=tr('Partager'),1800);};
+ // avec une image, beaucoup d'applications ignorent « url » : le lien va dans le texte
+ const all=q.text+'\n'+q.url,f=q.file&&{files:[q.file],text:all};
+ try{if(navigator.share){await navigator.share(f&&navigator.canShare&&navigator.canShare(f)?f:{text:q.text,url:q.url});return;}}catch(e){if(e.name==='AbortError')return;}
+ try{await navigator.clipboard.writeText(all);say2(tr('Lien copié'));}catch(e){say2(tr('Partage impossible'));}}
 function restore(){const c=30*2**restores;if(tickets<c)return;tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say(tr('Backup restauré'),'',1.5);chime();}
 function setPause(p){$('resume').textContent=multi?tr('Reprendre (la course continue !)'):tr('Reprendre');if(p&&state==='play'){$('tip').hidden=true;state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
 function toMenu(){if(state==='pause')saveRun();if(daily){daily=null;setCar(selCar);}leaveSalon();resetWorld(startSea);state='menu';show('start');}
@@ -714,7 +730,7 @@ cv.addEventListener('pointermove',e=>{if(!dn||mv||e.pointerId!==id)return;const 
  if(Math.abs(dx)>th&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(Math.abs(dy)>th&&Math.abs(dy)>Math.abs(dx))dy<0?jump():drop();else return;mv=true;});
 cv.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;if(dn&&!mv&&performance.now()-st<260)jump();dn=false;});cv.addEventListener('pointercancel',e=>{if(e.pointerId===id)dn=false;});}
 const muteTxt=()=>$('mute').textContent=tr(muted?'Son : coupé':'Son : activé');muteTxt();
-$('play').onclick=startRun;$('day').onclick=startDaily;$('again').onclick=()=>daily?startDaily():startRun();$('restore').onclick=restore;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
+$('play').onclick=startRun;$('day').onclick=startDaily;$('again').onclick=()=>daily?startDaily():startRun();$('restore').onclick=restore;$('share').onclick=share;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
 $('mute').onclick=()=>{muted=!muted;store.set('mute',muted?'1':'0');if(AC)mast.gain.value=muted?0:.5;muteTxt();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;setPause(true);if(state==='pause'||state==='crash')saveRun();});
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
@@ -829,6 +845,9 @@ $('rQuit').onclick=toMenu;
 $('sInv').onclick=async()=>{const u=location.origin+location.pathname+'?s='+salon.code,b=$('sInv');try{if(navigator.share)await navigator.share({title:'Mini Bolide',text:tr('Viens faire la course ! Code : {c}',{c:salon.code}),url:u});else{await navigator.clipboard.writeText(u);b.textContent=tr('Lien copié');setTimeout(()=>b.textContent=tr('Inviter un ami'),1800);}}catch(e){}};
 {const c=(new URLSearchParams(location.search).get('s')||'').toUpperCase();if(/^[A-Z0-9]{4}$/.test(c)){$('sCode').value=c;setTimeout(()=>{openSalon();},0);}}
 
+// lien d'un défi : .../?d=SCORE&j=JOUR ; le bouton du défi passe en premier
+{const q=new URLSearchParams(location.search),d=q.get('d')||'';if(/^\d{1,7}$/.test(d)){$('sub').textContent=q.get('j')===today()?tr('Un ami a fait {s} au défi du jour. À toi !',{s:+d}):tr('Un ami te défie ! La course change chaque jour : voici celle d’aujourd’hui.');$('sub').style.cssText='font-weight:800;color:#a8327a;font-size:17px';$('play').before($('day'));}}
+
 /* ---------- boucle ---------- */
 let t=0,slow=0,nF=0;const look=new THREE.Vector3();
 function update(dt,real=dt){
@@ -852,7 +871,7 @@ function update(dt,real=dt){
   if(z>0&&!portal.done&&play)crossPortal();
   if(z>16){for(const m of seasonals)m.u.tA.value.copy(m.u.tB.value);U.uSnowA.value=U.uSnowB.value;U.uFront.value=-1e4;portal=null;portG.visible=false;}}
  blendAmb(Math.min(1,dt*(cineT>0?3:1.1)));if(boss)bossUpdate(dt,play);
- spawnScenery();if(play){const hold=boss||!multi&&!miniDone&&runT>MINI_IN-7||multi&&nextRow>RACE-25||(!multi&&!bossDone&&!portal&&runT>4&&timeLeft()<BOSS_IN+6&&timeLeft()>BOSS_OUT+8);if(hold)nextRow=Math.max(nextRow,traveled+VIEW-25);else while(nextRow<traveled+VIEW-25){if(portal&&nextRow>portal.d-16&&nextRow<portal.d+48)nextRow=portal.d+48;
+ spawnScenery();if(play){const hold=boss||!multi&&!miniDone&&runT>MINI_IN-9||multi&&nextRow>RACE-25||(!multi&&!bossDone&&!portal&&runT>4&&timeLeft()<BOSS_IN+6&&timeLeft()>BOSS_OUT+8);if(hold)nextRow=Math.max(nextRow,traveled+VIEW-25);else while(nextRow<traveled+VIEW-25){if(portal&&nextRow>portal.d-16&&nextRow<portal.d+48)nextRow=portal.d+48;
   if(daily&&portal&&!portal.seg&&nextRow>portal.d){portal.seg=true;segN++;segT+=LEN[season];rowN=0;}
   rowKey=patch&&!patch.sp&&nextRow>=patch.a?'patch'+patchN++:'row'+segN+'.'+rowN;R=multi?multi.rng:rngFor(rowKey);nextRow=spawnRow(nextRow);R=Math.random;}}
  // physique

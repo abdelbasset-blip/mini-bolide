@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -174,18 +174,34 @@ with sync_playwright() as p:
 
     # first run: the game waits for each gesture, then never shows it again
     f = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), key=k=>dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})), o={tips:[],waits:[]};
-      const best=localStorage.getItem('mb2_best'); localStorage.removeItem('mb2_tuto'); __mb.best(0); __mb.startRun(); __mb.manual(); let n=0, still=0;
+      const best=localStorage.getItem('mb2_best'); localStorage.removeItem('mb2_tuto'); localStorage.removeItem('mb2_daily'); __mb.best(0); __mb.startRun(); __mb.manual(); let n=0, still=0;
       while(localStorage.getItem('mb2_tuto')!=='1' && n++<6000){ const a=__mb.s.traveled; __mb.update(1/60); still=__mb.s.traveled===a?still+1:0;
         if(still===200){ o.tips.push($('tip').hidden?'':$('tip').firstChild.textContent); o.waits.push(Math.round(a)); key(['ArrowLeft','ArrowUp','ArrowDown'][o.tips.length-1]); } }
       o.lives=__mb.s.lives; o.state=__mb.s.state; o.hidden=$('tip').hidden; $('pauseB').click(); $('quit').click();
       __mb.best(0); __mb.startRun(); for(let i=0;i<120;i++) __mb.update(1/60); o.again=!$('tip').hidden; $('pauseB').click(); $('quit').click();
-      localStorage.removeItem('mb2_tuto'); __mb.best(0); $('day').click(); for(let i=0;i<120;i++) __mb.update(1/60); o.inDaily=!$('tip').hidden; $('pauseB').click(); $('quit').click();
+      localStorage.removeItem('mb2_tuto'); __mb.best(0); $('day').click(); o.beforeDaily=0; n=0;
+      while(localStorage.getItem('mb2_tuto')!=='1' && n++<6000){ const a=__mb.s.traveled; __mb.update(1/60); if(__mb.s.traveled===a) key(['ArrowLeft','ArrowUp','ArrowDown'][o.beforeDaily++]); }
+      o.fresh=[Math.round(__mb.s.runT),__mb.s.tickets,Math.round(__mb.s.traveled)]; for(let i=0;i<120;i++) __mb.update(1/60); o.inDaily=!$('tip').hidden; $('pauseB').click(); $('quit').click();
       localStorage.setItem('mb2_tuto','1'); localStorage.setItem('mb2_best',best); __mb.best(+best); return o; }""")
     check("first run: waits for the three gestures, no disk lost", f["tips"] == ["\u2194", "\u2191", "\u2193"] and f["lives"] == 3 and f["state"] == "play" and f["hidden"], f)
-    check("first run: shown once, never in the daily challenge", not f["again"] and not f["inDaily"], [f["again"], f["inDaily"]])
+    check("first run: shown once; before the first challenge, which then starts from zero", not f["again"] and not f["inDaily"] and f["beforeDaily"] == 3 and f["fresh"] == [0, 0, 0], f)
+
+    # sharing: picture ready, link in the text, copy as a fallback, cancel is silent
+    sh = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), o={}, got=[]; let mode='';
+      const def=(k,v)=>Object.defineProperty(navigator,k,{value:v,configurable:true});
+      def('canShare',()=>mode!=='nofile'); def('share',async d=>{ got.push(d); if(mode==='cancel') throw new DOMException('x','AbortError'); }); def('clipboard',{writeText:async t=>{o.copied=t}});
+      const die=()=>{ __mb.give(1); __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); let i=0; while(__mb.s.state!=='over'&&i++<2000) __mb.update(1/60); };
+      $('day').click(); for(let i=0;i<200;i++) H.collect(); die(); await w(1500); const s=__mb.s.score;
+      $('share').click(); await w(20); const a=got[0], im=await createImageBitmap(a.files[0]); o.daily=[a.files[0].type,im.width,a.text.includes('?d='+s+'&j='),a.text.includes(String(s)),a.files[0].size>20000];
+      mode='nofile'; $('share').click(); await w(20); o.text=[!got[1].files,got[1].url.includes('?d='+s)];
+      mode='cancel'; $('share').click(); await w(20); o.cancel=o.copied===undefined;
+      def('share',undefined); $('share').click(); await w(20); o.copy=[!!o.copied&&o.copied.includes('?d='+s),$('share').textContent]; delete o.copied;
+      $('menuB').click(); H.start(0); for(let i=0;i<60;i++) __mb.update(1/60); die(); await w(300); $('share').click(); await w(20); o.solo=!o.copied.includes('?d='); delete o.copied;
+      $('menuB').click(); return o; }""")
+    check("sharing: picture, link, copy and cancel", sh == {"daily": ["image/jpeg", 1080, True, True, True], "text": [True, True], "cancel": True, "copy": [True, "Lien copié"], "solo": True}, sh)
 
     # languages: every text passed to tr() has a translation with the same {placeholders}
-    keys = set(re.findall(r"tr\('([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}
+    keys = set(re.findall(r"tr\((?:day\?)?'([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}
     bad = pg.evaluate("""keys=>{ const ph=t=>[...new Set(t.match(/\\{\\w+\\}/g)||[])].sort().join(), bad=[];
       for(const k of keys) if(!DICT[k] && k!=='Graphismes : ') bad.push(k);
       for(const [k,[ar,en]] of Object.entries(DICT)){ if(ph(en)!==ph(k)) bad.push('en '+k); if(ph(ar)!==ph(k) && !(ph(ar)==='' && ph(k)==='{n}')) bad.push('ar '+k); }
@@ -199,6 +215,11 @@ with sync_playwright() as p:
       document.getElementById('pauseB').click(); document.getElementById('quit').click();
       return {dir:document.documentElement.dir, wide:document.documentElement.scrollWidth<=innerWidth, latin:T}; }""")
     check("Arabic phone: Arabic, right to left, nothing left in French", ar == {"dir": "rtl", "wide": True, "latin": ["Mini Bolide"]}, ar)
+    day = pa.evaluate("new Date().toISOString().slice(0,10)"); link = []
+    for q in (f"?d=4200&j={day}", "?d=4200&j=2020-01-01", "?d=<b>1&j=x"):
+        pa.goto("http://game.test/"+q); pa.wait_for_function(ready)
+        link.append(pa.evaluate("[document.getElementById('sub').textContent.includes('4200'), document.getElementById('sub').textContent.includes('صديقك'), !!(document.getElementById('day').compareDocumentPosition(document.getElementById('play'))&4)]"))
+    check("challenge link: friend's score today, warning on another day, bad link ignored", link == [[True, True, True], [False, True, True], [False, False, False]], link)
     pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
     check("language button works and is remembered", pa.inner_text("#play") == "Play" and pa.evaluate("document.documentElement.dir") == "ltr", pa.inner_text("#play"))
     ctx.close()
