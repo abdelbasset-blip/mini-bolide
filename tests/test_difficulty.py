@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, leaderboard, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -119,6 +119,19 @@ with sync_playwright() as p:
       for(let i=0;i<3000&&__mb.boss;i++){ for(const k of __mb.things) if(k.type==='key'||k.type==='ticket') k.done=true; H.collect(); }
       const left=__mb.s.tickets; $('pauseB').click(); $('quit').click(); return {saved, left, gain:n()-b0}; }""")
     check("tickets stolen by a boss leave the bank too", t["left"] < t["saved"] and t["gain"] == t["left"], t)
+
+    # leaderboard with a fake server: nothing is sent before the player asks for it
+    lb = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=()=>new Promise(r=>setTimeout(r,60)), real=window.fetch, sent=[]; let down=false;
+      window.fetch=async(u,o)=>{ const fn=u.split('/').pop(), b=JSON.parse(o.body); sent.push([fn,b]); if(down) return new Response('{}',{status:400});
+        return fn==='submit_score'?new Response(null,{status:204}):new Response(JSON.stringify([{place:1,name:'<b>x</b>',score:9,season:1,up:61,me:false},{place:42,name:'moi',score:5,season:0,up:5,me:true}])); };
+      const quit=()=>{ localStorage.setItem('mb2_nick','moi'); H.start(0); for(let i=0;i<90;i++) H.collect(); $('pauseB').click(); $('quit').click(); };
+      quit(); await w(); const silent=sent.length;
+      $('brd').click(); await w(); $('nick').value='moi'; $('bSend').click(); await w(); await w();
+      const sub=sent.find(x=>x[0]==='submit_score')[1], li=[...document.querySelectorAll('#bList li')].map(e=>[e.children[0].textContent,e.className,e.querySelectorAll('b').length]);
+      down=true; $('bSend').click(); await w(); const err=$('bInfo').textContent; window.fetch=real; $('bBack').click();
+      return {silent, keys:Object.keys(sub).sort().join(), uuid:/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(sub.p_id), score:sub.p_score===+localStorage.getItem('mb2_best'), li, err}; }""")
+    check("leaderboard: sends only on request, shows own place", lb["silent"] == 0 and lb["uuid"] and lb["score"]
+          and lb["keys"] == "p_car,p_id,p_name,p_score,p_season,p_up" and lb["li"] == [["1", "", 1], ["42", "me", 1]] and "impossible" in lb["err"], lb)
 
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];

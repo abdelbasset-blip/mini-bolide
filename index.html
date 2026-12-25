@@ -108,7 +108,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .gh{display:grid;grid-template-columns:46px 1fr 46px;gap:6px;align-items:center}.gh h2{font-size:28px;color:var(--blue)}
 .nav{height:56px;border:0;border-radius:14px;background:#f1e4c8;font-size:32px;line-height:1}
 #bList,.plist{list-style:none;margin:10px 0 0;padding:0;text-align:left;max-height:38vh;overflow-y:auto}
-#bList li,.plist li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;padding:7px 10px;border-radius:10px;font-size:15px}
+#bList li,.plist li{display:grid;grid-template-columns:minmax(28px,auto) 1fr auto;gap:8px;align-items:baseline;padding:7px 10px;border-radius:10px;font-size:15px}
 #bList li:nth-child(odd),.plist li:nth-child(odd){background:#f6e8c9}#bList li.me,.plist li.me{background:#cfe0ff}
 #bList b,.plist b{font:400 18px 'Lilita One',sans-serif;font-variant-numeric:tabular-nums}#bList small{color:#6d5032;font-size:13px}
 #sIn[hidden],#sOut[hidden],#mission[hidden]{display:none!important}
@@ -139,7 +139,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 <div class="screen off" id="board"><div class="card">
   <h2 style="color:var(--blue)">Classement</h2><p id="bInfo"></p>
   <ol id="bList"></ol>
-  <label class="lab" for="nick" style="display:block">Ton pseudo</label>
+  <label class="lab" for="nick" style="display:block">Ton pseudo (visible par tous)</label>
   <input id="nick" maxlength="14" autocomplete="off" placeholder="ex. AdminPro">
   <button class="btn" id="bSend">Envoyer mon record</button><button class="btn alt" id="bBack">Menu</button>
 </div></div>
@@ -702,21 +702,22 @@ $('gar').onclick=()=>{resetWorld(startSea);state='garage';speed=0;show('garage')
 $('gPrev').onclick=()=>{selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{selCar=(selCar+1)%CARS.length;gShow();};
 $('gBuy').onclick=()=>{audio();if(owned.has(selCar)){startRun();return;}bank-=CARS[selCar].price;owned.add(selCar);store.set('bank',bank);store.set('cars',[...owned].join(','));chime();gShow();};
 $('gBack').onclick=()=>{if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
-// classement partagé (base de l'artifact) ; sans elle, seul le record local s'affiche
-let dbP=null;
-const cloud=()=>dbP||(dbP=(async()=>{if(!window.claude||!claude.use)return null;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return null;const id=await user.id();return id?{db,id}:null;})().catch(()=>null));
+// classement partagé : deux fonctions SQL (supabase/migrations), la table elle-même est fermée
+// pid = identifiant secret du joueur, gardé dans ce navigateur
+let pid=store.get('pid','');if(!/^[0-9a-f-]{36}$/.test(pid)){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');pid=h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');store.set('pid',pid);}
 const late=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('delai')),ms))]);
-async function sendScore(){const name=store.get('nick','');if(!name||best<=0)return false;const c=await late(cloud(),10000);if(!c)return false;let i={};try{i=JSON.parse(store.get('bestInfo','{}'));}catch(e){}
- await late(c.db.doc('scores/'+c.id).set({name,score:best,season:i.season||0,up:i.up||0,car:i.car||0}),10000);return true;}
+async function rpc(fn,body){const q=await late(fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',keepalive:true,headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:pid,...body})}),10000);if(!q.ok)throw new Error(q.status);return q.status===204?null:q.json();}
+// envoi automatique seulement après un premier envoi volontaire (pub)
+async function sendScore(){const name=store.get('nick','');if(!name||best<=0||store.get('pub','0')!=='1')return;let i={};try{i=JSON.parse(store.get('bestInfo','{}'));}catch(e){}
+ await rpc('submit_score',{p_name:name,p_score:best,p_season:i.season||0,p_up:i.up||0,p_car:i.car||0});}
 async function board(){const L=$('bList'),I=$('bInfo');L.textContent='';I.textContent='Chargement…';$('nick').value=store.get('nick','');
- try{const c=await late(cloud(),10000);if(!c){I.textContent=`Classement partagé bientôt disponible. Ton record : ${best}`;return;}
-  const s=await late(c.db.collection('scores').orderBy('score','desc').limit(20).get(),10000);
-  I.textContent=s.docs.length?'Meilleurs scores':'Aucun score pour le moment. Sois le premier !';
-  s.docs.forEach((d,i)=>{const v=d.data(),li=document.createElement('li'),n=document.createElement('span'),a=document.createElement('span'),m=document.createElement('small'),b=document.createElement('b');n.textContent=i+1;a.textContent=String(v.name||'?').slice(0,14)+' ';m.textContent=(SEASONS[v.season]?SEASONS[v.season].name:'')+' · '+mmss(+v.up||0);a.append(m);b.textContent=+v.score||0;li.append(n,a,b);if(d.id===c.id)li.className='me';L.append(li);});
+ try{const d=await rpc('top_scores',{});
+  I.textContent=d.length?'Meilleurs scores':'Aucun score pour le moment. Sois le premier !';
+  d.forEach(v=>{const li=document.createElement('li'),n=document.createElement('span'),a=document.createElement('span'),m=document.createElement('small'),b=document.createElement('b');n.textContent=v.place;a.textContent=String(v.name||'?').slice(0,14)+' ';m.textContent=(SEASONS[v.season]?SEASONS[v.season].name:'')+' · '+mmss(+v.up||0);a.append(m);b.textContent=+v.score||0;li.append(n,a,b);if(v.me)li.className='me';L.append(li);});
  }catch(e){I.textContent=`Classement injoignable. Ton record : ${best}`;}}
 $('brd').onclick=()=>{show('board');board();};$('bBack').onclick=()=>show('start');
 $('bSend').onclick=async()=>{const n=$('nick').value.trim().slice(0,14);if(!n){$('bInfo').textContent='Écris un pseudo.';$('nick').focus();return;}store.set('nick',n);if(best<=0){$('bInfo').textContent='Joue une partie d’abord.';return;}
- const b=$('bSend');b.disabled=true;let ok=false;try{ok=await sendScore();}catch(e){}b.disabled=false;if(ok)board();else $('bInfo').textContent='Envoi impossible : il faut être connecté et avoir le droit de contribuer.';};
+ const b=$('bSend');b.disabled=true;store.set('pub','1');let ok=false;try{await sendScore();ok=true;}catch(e){}b.disabled=false;if(ok)board();else $('bInfo').textContent='Envoi impossible. Vérifie ta connexion, puis réessaie.';};
 
 /* ---------- course entre amis (temps réel) ---------- */
 // Chaque joueur diffuse son état ; tout ce qui vient des autres est vérifié avant usage.
