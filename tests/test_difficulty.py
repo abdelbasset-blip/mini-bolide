@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, friends race. Usage: python3 tests/test_difficulty.py THREE_DIR
 THREE_DIR = folder of the npm package three@0.160.0. The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -11,7 +11,7 @@ DICT = (ROOT / "lang.js").read_text()
 
 JS = r"""
 window.H = {
-  start(sea){ document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); },
+  start(sea){ localStorage.setItem('mb2_tuto','1'); document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); },
   // one frame; obstacles are neutralised so that no hit changes the speed
   step(keep){ __mb.give(3); for(const t of __mb.things) if(t!==keep && t.type!=='deco') t.done=true; __mb.update(1/60); },
   collect(){ __mb.give(3); for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); },
@@ -22,7 +22,7 @@ window.H = {
     for(let i=0;i<900;i++){ this.step(v); v.done=true; const s=__mb.s; p.push([(v.d-s.traveled)/s.speed, v.x]); if(s.traveled>=v.d) break; }
     return p; },
   boss(){ const seen=new Set(), out=[]; let n=0;
-    while(!__mb.boss && n++<9000) this.step();
+    while((!__mb.boss||__mb.boss.mini) && n++<9000) this.step();
     while(__mb.boss && !__mb.boss.out && n++<9000){ this.step(); const t=__mb.s.runT;
       for(const b of __mb.things) if(b.kind==='bomb' && !seen.has(b)){ seen.add(b); out.push([t,b.x,b.d]); } }
     return out; }
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     check("resuming after that counts no ticket twice", h["end"] == "over" and h["totalGain"] == h["total"], [h["totalGain"], h["total"]])
 
     t = pg.evaluate("""()=>{ H.start(0); const n=()=>+localStorage.getItem('mb2_bank')||0, b0=n(), $=i=>document.getElementById(i);
-      for(let i=0;i<9000&&!__mb.boss;i++) H.collect();
+      for(let i=0;i<9000&&(!__mb.boss||__mb.boss.mini);i++) H.collect();
       $('pauseB').click(); Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; $('resume').click();
       const saved=n()-b0;
       for(let i=0;i<3000&&__mb.boss;i++){ for(const k of __mb.things) if(k.type==='key'||k.type==='ticket') k.done=true; H.collect(); }
@@ -138,15 +138,16 @@ with sync_playwright() as p:
 
     # daily challenge: a good player and a bad one on a slower phone meet the same obstacles
     D = """([day,fps,hits,sec])=>{ const real=Date.prototype.toISOString; Date.prototype.toISOString=()=>day+'T12:00:00.000Z'; __mb.startDaily(); Date.prototype.toISOString=real; __mb.manual();
-      const seen=new WeakSet(), rows={}, boss=[], keys=[], mis=[]; let i=0;
+      const seen=new WeakSet(), rows={}, boss={}, keys={}, mis=[]; let i=0;
       while(__mb.s.runT<sec && i++<sec*fps*2){ __mb.give(3); const m=document.getElementById('mission').textContent.split('(')[0]; if(/^Ticket #\\d+ :/.test(m)&&m!==mis[mis.length-1]) mis.push(m);
         for(const t of __mb.things){ if(!seen.has(t)&&!['deco','ticket'].includes(t.type)){ seen.add(t);
-            (t.kind==='bomb'?boss:t.type==='key'?keys:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
+            const w=document.getElementById('bossN').textContent; (t.kind==='bomb'?boss[w]??=[]:t.type==='key'?keys[w]??=[]:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
           if(!(hits&&i%900<120) && (t.type==='block'||t.type==='gap')) t.done=true; }
         if(i%50===0) __mb.move(i%100?1:-1); __mb.update(1/fps); }
       const o={rows,boss,keys,mis,season:__mb.s.season}; document.getElementById('pauseB').click(); document.getElementById('quit').click(); return o; }"""
     A, B, C = (pg.evaluate(D, a) for a in (["2026-12-26", 60, False, 215], ["2026-12-26", 40, True, 215], ["2026-12-27", 60, False, 30]))
-    same = {k: [min(len(A[k]), len(B[k])), sum(x != y for x, y in zip(A[k], B[k]))] for k in ("boss", "keys", "mis")}
+    pairs = {k: [p for w in A[k].keys() & B[k].keys() for p in zip(A[k][w], B[k][w])] for k in ("boss", "keys")}; pairs["mis"] = list(zip(A["mis"], B["mis"]))
+    same = {k: [len(v), sum(x != y for x, y in v)] for k, v in pairs.items()}
     both = A["rows"].keys() & B["rows"].keys(); same["rows"] = [len(both), sum(A["rows"][k] != B["rows"][k] for k in both)]
     check("daily challenge: same course for everyone", same["rows"][0] > 100 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
     check("daily challenge: another day, another course", sum(A["rows"].get(k) == v for k, v in C["rows"].items()) < len(C["rows"])/2, [A["rows"]["row0.0"], C["rows"]["row0.0"]])
@@ -157,6 +158,31 @@ with sync_playwright() as p:
       $('menuB').click(); H.start(0); __mb.give(1); for(i=0;i<60;i++) __mb.update(1/60); __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over'&&i++<2000) __mb.update(1/60);
       o.soloRestore=$('restore').offsetParent!==null; o.soloBoard=$('oDay').offsetParent!==null; $('menuB').click(); return o; }""")
     check("daily challenge: own record, no paid restore", d["end"] == "over" and d["generalSame"] and not d["restore"] and d["board"] and d["soloRestore"] and not d["soloBoard"], d)
+
+    # mini-boss: early, no other obstacle around, beatable, and the season boss still comes
+    M = """win=>{ H.start(0); const o={at:0,rows:0,lanes:0,last:0,season:0}, $=i=>document.getElementById(i); let n=0, t0=0, s0=0;
+      while(__mb.s.runT<160 && n++<12000){ const b=__mb.boss, x=__mb.s;
+        if(b&&b.mini&&!o.at){ o.at=x.runT; t0=x.tickets; s0=x.score; }
+        if(b&&b.mini&&!b.out){ o.last=x.runT; for(const t of __mb.things) if(t.kind!=='bomb'&&['block','gap'].includes(t.type)&&t.d>x.traveled&&t.d<x.traveled+60) o.rows++;
+          const k=__mb.things.find(t=>t.type==='key'&&t.d>x.traveled-1); if(k){ const l=Math.round(k.x/1.6)+1; if(win?l!==x.lane:l===x.lane) __mb.move(win?Math.sign(l-x.lane):l?-1:1); } }
+        if(b&&b.out&&b.mini&&o.win===undefined){ o.win=!!b.win; o.tickets=x.tickets-t0; }
+        if(b&&!b.mini) o.season=x.runT; for(const t of __mb.things) if(t.type==='ticket') t.done=true; H.collect(); }
+      $('pauseB').click(); $('quit').click(); return o; }"""
+    w, l = pg.evaluate(M, True), pg.evaluate(M, False)
+    check("mini-boss: arrives early on a clear road, beatable", 44 < w["at"] < 47 and w["win"] and w["tickets"] == 5 and w["last"]-w["at"] < 13 and w["rows"] == 0 and w["season"] > 140, w)
+    check("mini-boss: leaves by itself and steals nothing", l["win"] is False and l["tickets"] == 0 and l["last"]-l["at"] < 17 and l["season"] > 140, l)
+
+    # first run: the game waits for each gesture, then never shows it again
+    f = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), key=k=>dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})), o={tips:[],waits:[]};
+      const best=localStorage.getItem('mb2_best'); localStorage.removeItem('mb2_tuto'); __mb.best(0); __mb.startRun(); __mb.manual(); let n=0, still=0;
+      while(localStorage.getItem('mb2_tuto')!=='1' && n++<6000){ const a=__mb.s.traveled; __mb.update(1/60); still=__mb.s.traveled===a?still+1:0;
+        if(still===200){ o.tips.push($('tip').hidden?'':$('tip').firstChild.textContent); o.waits.push(Math.round(a)); key(['ArrowLeft','ArrowUp','ArrowDown'][o.tips.length-1]); } }
+      o.lives=__mb.s.lives; o.state=__mb.s.state; o.hidden=$('tip').hidden; $('pauseB').click(); $('quit').click();
+      __mb.best(0); __mb.startRun(); for(let i=0;i<120;i++) __mb.update(1/60); o.again=!$('tip').hidden; $('pauseB').click(); $('quit').click();
+      localStorage.removeItem('mb2_tuto'); __mb.best(0); $('day').click(); for(let i=0;i<120;i++) __mb.update(1/60); o.inDaily=!$('tip').hidden; $('pauseB').click(); $('quit').click();
+      localStorage.setItem('mb2_tuto','1'); localStorage.setItem('mb2_best',best); __mb.best(+best); return o; }""")
+    check("first run: waits for the three gestures, no disk lost", f["tips"] == ["\u2194", "\u2191", "\u2193"] and f["lives"] == 3 and f["state"] == "play" and f["hidden"], f)
+    check("first run: shown once, never in the daily challenge", not f["again"] and not f["inDaily"], [f["again"], f["inDaily"]])
 
     # languages: every text passed to tr() has a translation with the same {placeholders}
     keys = set(re.findall(r"tr\('([^']+)'", SRC)) | set(re.findall(r"\['([^']*\{n\}[^']*)','", SRC)) | {"Graphismes : "+q for q in ("auto", "élevés", "légers")}
