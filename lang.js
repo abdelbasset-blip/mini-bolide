@@ -53,6 +53,12 @@ const DICT={
 "Nouveau record !":["رقم قياسي جديد!","New best score!"],"Record : {b}":["الرقم القياسي: {b}","Best: {b}"],"Restaurer le backup ({c} tickets)":["استعد النسخة الاحتياطية ({c} تذكرة)","Restore the backup ({c} tickets)"],"Backup restauré":["تمت استعادة النسخة","Backup restored"],
 "Erreur critique":["خطأ خطير","Critical error"],"Bourrage papier":["الورق عالق في الطابعة","Paper jam"],"Serveur en panne":["الخادم معطّل","Server down"],"Bloqué par le firewall":["أوقفك جدار الحماية","Blocked by the firewall"],"Poste infecté":["أصابك فيروس","Computer infected"],"Coupure réseau":["انقطعت الشبكة","Network outage"],"Fichiers chiffrés":["تم تشفير ملفاتك","Files encrypted"],
 "Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
+// partage
+"Partager":["شارك نتيجتي","Share"],"Partage impossible":["تعذّرت المشاركة","Could not share"],"Tu peux me battre ?":["هل يمكنك أن تغلبني؟","Can you beat me?"],
+"J’ai fait {s} au défi du jour de Mini Bolide. Tu peux me battre ?":["حققت {s} في تحدي اليوم في لعبة Mini Bolide. هل يمكنك أن تغلبني؟","I scored {s} in today's Mini Bolide challenge. Can you beat me?"],
+"J’ai fait {s} à Mini Bolide. Tu peux me battre ?":["حققت {s} في لعبة Mini Bolide. هل يمكنك أن تغلبني؟","I scored {s} in Mini Bolide. Can you beat me?"],
+"Un ami a fait {s} au défi du jour. À toi !":["حقق صديقك {s} في تحدي اليوم. حان دورك!","A friend scored {s} in today's challenge. Your turn!"],
+"Un ami te défie ! La course change chaque jour : voici celle d’aujourd’hui.":["صديقك يتحداك! يتغير السباق كل يوم، وهذا سباق اليوم.","A friend challenges you! The course changes daily: here is today's."],
 // en jeu
 "Les serveurs bourgeonnent":["الخوادم تُزهر","The servers are in bloom"],"Surchauffe : plus de fibre, plus de vitesse":["حرارة عالية: ألياف أكثر وسرعة أكبر","Overheating: more fibre, more speed"],"Saison des virus : ils bougent !":["موسم الفيروسات: إنها تتحرك!","Virus season: they move!"],"Route gelée : la voiture glisse":["الطريق متجمّد: السيارة تنزلق","Frozen road: the car slides"],
 "VLAN 10 · Potager":["VLAN 10 · الحديقة","VLAN 10 · Garden"],"VLAN 20 · Datacenter":["VLAN 20 · مركز البيانات","VLAN 20 · Datacenter"],"VLAN 30 · Bambous":["VLAN 30 · الخيزران","VLAN 30 · Bamboo"],
