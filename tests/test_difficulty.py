@@ -42,7 +42,8 @@ def check(name, ok, info=""):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or shutil.which("google-chrome"),
-        args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        args=["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"])  # no test may ever reach the real leaderboard
     pg = b.new_page(viewport={"width": 320, "height": 480}, locale="fr-FR"); pg.set_default_timeout(120000)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.route("**/*", serve); pg.goto("http://game.test/")
@@ -261,6 +262,8 @@ with sync_playwright() as p:
     off = po.evaluate("""async()=>{ __mb.manual(); await document.fonts.ready; __mb.startRun(); for(let i=0;i<60;i++) __mb.update(1/60);
       return [__mb.s.state, document.title, document.documentElement.lang, document.fonts.check("20px Lalezar",'ا'), document.getElementById('sub').textContent.includes('صديقك')]; }""")
     check("offline: starts without internet, needs no other site, updates at once", not missing and not other and new.startswith("v2") and off == ["play", new, "ar", True, True], [missing, other, new, off])
+    ctx.set_offline(False); reach = po.evaluate("fetch(SUPABASE_URL,{mode:'no-cors'}).then(()=>true,()=>false)"); ctx.set_offline(True)
+    check("tests cannot reach the real leaderboard", reach is False, reach)
     # a record made offline is sent when the connection comes back
     sent = po.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), n=[]; localStorage.setItem('mb2_nick','x'); localStorage.setItem('mb2_pub','1');
       $('pauseB').click(); $('quit').click(); await w(300); const a=localStorage.getItem('mb2_todo'); window.fetch=async(u,o)=>{ n.push(u.split('/').pop()); return new Response(null,{status:204}); };
@@ -310,9 +313,17 @@ with sync_playwright() as p:
       for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
       const gold=()=>{let n=0;__mb.scene.traverse(e=>{const q=e.material;if(q&&q!==__mb.paint&&q.metalness===1&&q.color&&q.clearcoat===1)n++;});return n>0;};
       send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); const g=__mb.ghosts.length; let stars=0; for(i=0;i<40;i++){ send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); stars=Math.max(stars,__mb.look[2]); }
-      return {start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0, tunnel:(()=>{ let n=0, seen=false; while(__mb.s.state==='play'&&n++<9000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); seen=seen||!!__mb.tun; } return [__mb.s.state,seen]; })()}; }""")
+      // collisions: pushed one lane, then off the road, then back; pushing the other; braking behind the other
+      const near=(x,dz,n,f)=>{ for(let j=0;j<n;j++){ for(const t of __mb.things) if(t.type!=='deco') t.done=true; send({s:'g1',d:__mb.s.traveled+dz,v:__mb.s.speed,x:typeof x==='function'?x(j/n):x}); __mb.update(1/60); f&&f(); } };
+      const c={}; near(-1.6,-1.6,200); while(__mb.s.lane!==1) __mb.move(1-__mb.s.lane); near(-1.6,-1.6,60); c.a=__mb.s.lane; near(k=>-1.6+1.6*k,-1.6,14); c.pushed=__mb.s.lane; near(0,-1.6,80); let far=0,top=0; near(k=>1.6*k,-1.6,14); near(1.6,-20,50,()=>{far=Math.max(far,__mb.s.x);top=Math.max(top,__mb.s.y)}); c.off=[far>3.2,top>=.45,__mb.s.state];
+      near(1.6,-20,120); c.back=[Math.abs(__mb.s.x-1.6)<.1,__mb.s.y===0]; near(0,-1.6,60); let v0=__mb.s.speed; __mb.move(-1); near(0,-1.6,14); c.push=[__mb.s.lane,__mb.s.speed<v0]; near(0,-20,90); near(0,3,75); v0=__mb.s.speed; near(0,-.8,12); c.rear=__mb.s.speed<v0*.9; near(0,20,60);
+      const sent=[], real=window.fetch; window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body)]); return fn==='submit_race'?new Response(null,{status:204}):new Response(JSON.stringify([{place:1,name:'me',wins:3,races:5,best:98765,me:true}])); };
+      window.after=async()=>{ await w(50); const q=sent.filter(z=>z[0]==='submit_race'); $('rQuit').click(); $('brd').click(); await w(50); $('bTab').children[2].click(); await w(50); const li=$('bList').children[0]; const o={n:q.length,race:q[0]&&q[0][1].p_race,ms:q[0]&&q[0][1].p_ms>55000,keys:q[0]&&Object.keys(q[0][1]).sort().join(),left:localStorage.getItem('mb2_race'),row:li.textContent,send:$('bSend').offsetParent!==null}; window.fetch=real; $('bBack').click(); return o; };
+      return {c, start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0, tunnel:(()=>{ let n=0, seen=false; while(__mb.s.state==='play'&&n++<9000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); seen=seen||!!__mb.tun; } return [__mb.s.state,seen]; })()}; }""")
     check("a hit in a friends race never ends it", [m[k] for k in ("start", "hit", "state")] == ["play", True, "play"], m)
     check("no tunnel in a friends race", m["tunnel"] == ["over", False], m["tunnel"])
+    check("race: cars collide, push each other, leave the road and come back", m["c"] == {"a": 1, "pushed": 2, "off": [True, True, "play"], "back": [True, True], "push": [1, True], "rear": True}, m["c"])
+    af = pg.evaluate("after()"); check("race: the result is sent once and shows in the races ranking", af["n"] == 1 and af["race"] == "g1" and af["ms"] and af["keys"] == "p_id,p_ms,p_name,p_race" and af["left"] == "" and "98.8" in af["row"] and af["row"].endswith("3") and af["send"] is False, af)
     check("a friend's skin shows in the race", m["ghost"] == 1 and m["gold"] and m["stars"], m)
     check("no script errors", not errs, errs[:2])
     b.close()

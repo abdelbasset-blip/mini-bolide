@@ -54,6 +54,10 @@ const DICT={
 "Nouveau record !":["رقم قياسي جديد!","New best score!"],"Record : {b}":["الرقم القياسي: {b}","Best: {b}"],"Restaurer le backup ({c} tickets)":["استعد النسخة الاحتياطية ({c} تذكرة)","Restore the backup ({c} tickets)"],"Backup restauré":["تمت استعادة النسخة","Backup restored"],
 "Erreur critique":["خطأ خطير","Critical error"],"Bourrage papier":["الورق عالق في الطابعة","Paper jam"],"Serveur en panne":["الخادم معطّل","Server down"],"Bloqué par le firewall":["أوقفك جدار الحماية","Blocked by the firewall"],"Poste infecté":["أصابك فيروس","Computer infected"],"Coupure réseau":["انقطعت الشبكة","Network outage"],"Fichiers chiffrés":["تم تشفير ملفاتك","Files encrypted"],
 "Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
+// chocs et classement des courses
+"Courses":["السباقات","Races"],"Victoires contre des amis":["عدد مرات الفوز على الأصدقاء","Wins against friends"],"Aucune course pour le moment. Invite un ami !":["لا توجد سباقات بعد. ادعُ صديقًا!","No races yet. Invite a friend!"],
+"{n} courses · record {t} s":["السباقات {n} · أفضل وقت {t} ث","{n} races · best {t} s"],"Classement injoignable.":["تعذّر فتح الترتيب.","Can't reach the leaderboard."],
+"Choc !":["اصطدام!","Crash!"],"{n} t’a poussé":["{n} دفعك","{n} pushed you"],"Hors piste !":["خرجت عن الطريق!","Off the road!"],
 // mondes cachés
 "Forêt":["الغابة","Forest"],"Forêt de nuit !":["الغابة في الليل!","Forest at night!"],"Sortie de la forêt":["خرجت من الغابة","Out of the forest"],
 "Égypte":["مصر","Egypt"],"Désert d’Égypte !":["صحراء مصر!","Desert of Egypt!"],"Sortie du désert":["خرجت من الصحراء","Out of the desert"],
