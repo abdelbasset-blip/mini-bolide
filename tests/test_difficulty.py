@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, friends race. Usage: python3 tests/test_difficulty.py
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, tunnel, friends race. Usage: python3 tests/test_difficulty.py
 The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import http.server, mimetypes, os, pathlib, re, shutil, sys, threading
@@ -101,7 +101,7 @@ with sync_playwright() as p:
       H.start(0); play(1800); const b0=n('bank'), a={...__mb.s}; hide(); hide();
       const o={state:__mb.s.state, tickets:a.tickets, gain:n('bank')-b0, score:a.score, rec:n('best')};
       $('resume').click(); play(300); __mb.give(1); let i=0;
-      __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); while(__mb.s.state!=='over' && i++<2000) __mb.update(1/60);
+      while(__mb.s.state!=='over' && i++<2000){ if(i%120===1) __mb.fn.addWall(__mb.s.traveled+4,[0,1,2]); __mb.update(1/60); } // again: a shield may take the first one
       return {...o, end:__mb.s.state, total:__mb.s.tickets, totalGain:n('bank')-b0, label:$('oBest').textContent}; }""")
     check("hidden page saves the run once", h["tickets"] > 0 and h["gain"] == h["tickets"] and h["state"] == "pause", h)
     check("resuming after that counts no ticket twice", h["end"] == "over" and h["totalGain"] == h["total"], [h["totalGain"], h["total"]])
@@ -128,19 +128,25 @@ with sync_playwright() as p:
           and lb["keys"] == "p_car,p_id,p_name,p_score,p_season,p_up" and lb["li"] == [["1", "", 1], ["42", "me", 1]] and "impossible" in lb["err"], lb)
 
     # daily challenge: a good player and a bad one on a slower phone meet the same obstacles
-    D = """([day,fps,hits,sec])=>{ const real=Date.prototype.toISOString; Date.prototype.toISOString=()=>day+'T12:00:00.000Z'; __mb.startDaily(); Date.prototype.toISOString=real; __mb.manual();
-      const seen=new WeakSet(), rows={}, boss={}, keys={}, mis=[]; let i=0;
+    D = """([day,fps,hits,sec,enter])=>{ const real=Date.prototype.toISOString; Date.prototype.toISOString=()=>day+'T12:00:00.000Z'; __mb.startDaily(); Date.prototype.toISOString=real; __mb.manual();
+      const seen=new WeakSet(), rows={}, boss={}, keys={}, mis=[]; let i=0, inside=false, lane={};
       while(__mb.s.runT<sec && i++<sec*fps*2){ __mb.give(3); const m=document.getElementById('mission').textContent.split('(')[0]; if(/^Ticket #\\d+ :/.test(m)&&m!==mis[mis.length-1]) mis.push(m);
         for(const t of __mb.things){ if(!seen.has(t)&&!['deco','ticket'].includes(t.type)){ seen.add(t);
             const w=document.getElementById('bossN').textContent; (t.kind==='bomb'?boss[w]??=[]:t.type==='key'?keys[w]??=[]:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
           if(!(hits&&i%900<120) && (t.type==='block'||t.type==='gap')) t.done=true; }
-        if(i%50===0) __mb.move(i%100?1:-1); __mb.update(1/fps); }
-      const o={rows,boss,keys,mis,season:__mb.s.season}; document.getElementById('pauseB').click(); document.getElementById('quit').click(); return o; }"""
-    A, B, C = (pg.evaluate(D, a) for a in (["2026-12-26", 60, False, 215], ["2026-12-26", 40, True, 215], ["2026-12-27", 60, False, 30]))
+        const q=__mb.tun; // near the tunnel: take it or stay in the middle
+        if(q&&!q.in&&!q.miss){ lane[q.id]=q.l; __mb.move((enter?q.l:1)-__mb.s.lane); } else if(i%50===0) __mb.move(i%100?1:-1);
+        __mb.update(1/fps);
+        if(__mb.tun&&__mb.tun.in&&!inside){ inside=true; for(const k of Object.keys(rows)){ const m=k.match(/^row(\\d+)\\.(\\d+)$/); if(m&&+m[1]===__mb.tun.id&&+m[2]>=__mb.tun.row) delete rows[k]; } } if(!__mb.tun) inside=false; }
+      const o={rows,boss,keys,mis,lane,season:__mb.s.season}; document.getElementById('pauseB').click(); document.getElementById('quit').click(); return o; }"""
+    A, B, C = (pg.evaluate(D, a) for a in (["2026-12-26", 60, False, 215, True], ["2026-12-26", 40, True, 215, True], ["2026-12-27", 60, False, 30, True]))
+    E = pg.evaluate(D, ["2026-12-26", 60, False, 130, False])
     pairs = {k: [p for w in A[k].keys() & B[k].keys() for p in zip(A[k][w], B[k][w])] for k in ("boss", "keys")}; pairs["mis"] = list(zip(A["mis"], B["mis"]))
     same = {k: [len(v), sum(x != y for x, y in v)] for k, v in pairs.items()}
     both = A["rows"].keys() & B["rows"].keys(); same["rows"] = [len(both), sum(A["rows"][k] != B["rows"][k] for k in both)]
     check("daily challenge: same course for everyone", same["rows"][0] > 100 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
+    tun = lambda q: {k for k in q["rows"] if k.startswith("tun")}; road = A["rows"].keys() & E["rows"].keys(); bad = [k for k in road if A["rows"][k] != E["rows"][k]]
+    check("daily tunnel: same place and obstacles for everyone; the road is the same with or without it", len(tun(A) & tun(B)) > 12 and A["lane"] == B["lane"] and E["lane"].get("0") == A["lane"].get("0") is not None and not tun(E) and len(road) > 50 and not bad, [len(tun(A) & tun(B)), A["lane"], B["lane"], E["lane"], len(road), bad])
     check("daily challenge: another day, another course", sum(A["rows"].get(k) == v for k, v in C["rows"].items()) < len(C["rows"])/2, [A["rows"]["row0.0"], C["rows"]["row0.0"]])
     d = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), n=k=>localStorage.getItem('mb2_'+k);
       localStorage.setItem('mb2_cars','0,2'); const best=n('best'); __mb.car(2); $('day').click(); let i=0;
@@ -255,6 +261,18 @@ with sync_playwright() as p:
     check("garage skins: try, buy, keep, no effect on the run", sk["poor"] == [[6, 0], True] and sk["left"] == [1, 0] and sk["gold"] == [[6, 0], "1100"] and sk["price"] == [0, True] and sk["fire"] == [[6, 3], "100"] and sk["free"] and sk["saved"][:3] == ["c6,t3", "6", "3"] and sk["reload"] == [6, 3] and sk["cheat"] == [0, 0], sk)
     pg.evaluate(JS)
 
+    # hidden tunnel (solo): can be ignored; inside, the season waits; reward and road at the exit
+    tn = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, mem=()=>__mb.info.memory.geometries, wait=()=>{ let i=0; while(!__mb.tun&&i++<9000) H.step(); };
+      const go=()=>{ const q=__mb.tun; __mb.move(q.l-__mb.s.lane); let i=0; while(!q.in&&i++<900) H.step(); return q; };
+      H.start(0); wait(); const q0=__mb.tun; let t0=__mb.s.T, seen=false; o.sign=Math.round((q0.d-__mb.s.traveled)/__mb.s.speed); while(__mb.tun){ H.step(); seen=seen||!!(__mb.tun&&__mb.tun.in); } o.ignored=!seen&&__mb.s.T>t0&&__mb.outside;
+      const trip=()=>{ H.start(3); wait(); const at=__mb.s.runT, q=go(); H.step(); const a={...__mb.s}, hid=!__mb.outside; let n=new Set(), i=0, T=a.T, b; while(__mb.tun&&i++<3000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') n.add(t); T=__mb.s.T; b={...__mb.s}; H.step(); if(i%300===0) __mb.draw(); }
+        const c={...__mb.s}; __mb.draw(); return {at:Math.round(at), hid, sec:Math.round(c.runT-a.runT), waits:T===a.T, obstacles:n.size, pay:[c.score-b.score>=150, c.tickets-b.tickets>=10], road:__mb.outside, near:__mb.things.filter(t=>t.type!=='deco'&&t.type!=='ticket'&&t.d<c.traveled+25).length}; };
+      o.trip=trip(); const g=mem(); trip(); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3;
+      H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); $('pauseB').click(); $('quit').click(); o.quit=__mb.outside&&!__mb.tun;
+      H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); __mb.give(1); __mb.bank(500); for(const t of __mb.things) t.done=true; i=0; while(__mb.s.state!=='over'&&i++<900){ if(i%120===1) __mb.fn.addWall(__mb.s.traveled+4,[0,1,2]); __mb.update(1/60); } o.over=[__mb.s.state,!!__mb.tun&&__mb.tun.in]; $('menuB').click(); o.menu=__mb.outside; return o; }""")
+    k = tn["trip"]; check("tunnel: optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and k["hid"] and 20 <= k["sec"] <= 30 and k["waits"] and k["obstacles"] > 12 and k["pay"] == [True, True] and k["road"] and k["near"] == 0, tn)
+    check("tunnel: no GPU leak, boss still comes, quit and game over bring the road back", tn["leak"] <= 6 and tn["boss"] and tn["quit"] and tn["over"] == ["over", True] and tn["menu"], tn)
+
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
@@ -267,8 +285,9 @@ with sync_playwright() as p:
       for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
       const gold=()=>{let n=0;__mb.scene.traverse(e=>{const q=e.material;if(q&&q!==__mb.paint&&q.metalness===1&&q.color&&q.clearcoat===1)n++;});return n>0;};
       send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); const g=__mb.ghosts.length; let stars=0; for(i=0;i<40;i++){ send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); stars=Math.max(stars,__mb.look[2]); }
-      return {start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0}; }""")
+      return {start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0, tunnel:(()=>{ let n=0, seen=false; while(__mb.s.state==='play'&&n++<9000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); seen=seen||!!__mb.tun; } return [__mb.s.state,seen]; })()}; }""")
     check("a hit in a friends race never ends it", [m[k] for k in ("start", "hit", "state")] == ["play", True, "play"], m)
+    check("no tunnel in a friends race", m["tunnel"] == ["over", False], m["tunnel"])
     check("a friend's skin shows in the race", m["ghost"] == 1 and m["gold"] and m["stars"], m)
     check("no script errors", not errs, errs[:2])
     b.close()
