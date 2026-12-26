@@ -1,13 +1,13 @@
 // Langues : le français est la source. DICT['texte français'] = [arabe, anglais] ; {x} = valeur insérée.
 const DICT={
 // menu
-"Édition Helpdesk : résous les tickets, évite les pannes, tiens toute l'année.":["نسخة الدعم التقني: حُلّ التذاكر، تجنّب الأعطال، واصمد طوال السنة.","Helpdesk edition: solve tickets, dodge failures, last the whole year."],
+"Réglages":["الإعدادات","Settings"],"Défi":["التحدي","Daily"],"Scores":["الترتيب","Scores"],"Amis":["الأصدقاء","Friends"],
 "Saison de départ":["فصل البداية","Starting season"],
 "Printemps":["الربيع","Spring"],"Été":["الصيف","Summer"],"Automne":["الخريف","Autumn"],"Hiver":["الشتاء","Winter"],
 "Glisser ← →":["اسحب يمينًا أو يسارًا","Swipe ← →"],"changer de voie":["تغيير المسار","change lane"],
 "Glisser ↑ ou toucher":["اسحب للأعلى أو المس","Swipe ↑ or tap"],"sauter":["القفز","jump"],
 "Glisser ↓":["اسحب للأسفل","Swipe ↓"],"retomber vite":["النزول بسرعة","drop fast"],
-"Clavier":["لوحة المفاتيح","Keyboard"],"flèches, Espace, P = pause":["الأسهم، المسافة، P للتوقف","arrows, Space, P = pause"],
+"Clavier":["لوحة المفاتيح","Keyboard"],"flèches, Espace, T = turbo, P = pause":["الأسهم، المسافة، T للسرعة، P للتوقف","arrows, Space, T = turbo, P = pause"],"Toucher l’éclair":["المس البرق","Tap the bolt"],"turbo":["سرعة قصوى","turbo"],"Turbo prêt !":["السرعة القصوى جاهزة!","Turbo ready!"],"Touche l’éclair":["المس زر البرق","Tap the lightning button"],"Raté !":["لم تصبه!","Missed!"],"{b} esquive":["{b} هرب من الضربة","{b} dodged it"],
 "Chargement…":["جارٍ التحميل…","Loading…"],"Connexion trop lente…":["الاتصال بطيء جدًا…","Connection too slow…"],
 "Jouer":["العب","Play"],"Défi du jour":["تحدي اليوم","Daily challenge"],"La même course pour tous":["نفس السباق للجميع","The same course for everyone"],"Garage":["المرآب","Garage"],"Classement":["الترتيب","Leaderboard"],"Jouer avec des amis":["العب مع أصدقائك","Play with friends"],
 "Menu":["القائمة","Menu"],"Langue":["اللغة","Language"],
