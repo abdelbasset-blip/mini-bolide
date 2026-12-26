@@ -1,7 +1,7 @@
 // Langues : le français est la source. DICT['texte français'] = [arabe, anglais] ; {x} = valeur insérée.
 const DICT={
 // menu
-"Édition Helpdesk : résous les tickets, évite les pannes, tiens toute l'année.":["نسخة الدعم التقني: حُلّ التذاكر، تجنّب الأعطال، واصمد طوال السنة.","Helpdesk edition: solve tickets, dodge failures, last the whole year."],
+"Réglages":["الإعدادات","Settings"],"Défi":["التحدي","Daily"],"Scores":["الترتيب","Scores"],"Amis":["الأصدقاء","Friends"],
 "Saison de départ":["فصل البداية","Starting season"],
 "Printemps":["الربيع","Spring"],"Été":["الصيف","Summer"],"Automne":["الخريف","Autumn"],"Hiver":["الشتاء","Winter"],
 "Glisser ← →":["اسحب يمينًا أو يسارًا","Swipe ← →"],"changer de voie":["تغيير المسار","change lane"],

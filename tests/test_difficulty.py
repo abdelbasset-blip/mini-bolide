@@ -218,7 +218,11 @@ with sync_playwright() as p:
         pa.goto("http://game.test/"+q); pa.wait_for_function(ready)
         link.append(pa.evaluate("[document.getElementById('sub').textContent.includes('4200'), document.getElementById('sub').textContent.includes('صديقك'), !!(document.getElementById('day').compareDocumentPosition(document.getElementById('play'))&4)]"))
     check("challenge link: friend's score today, warning on another day, bad link ignored", link == [[True, True, True], [False, True, True], [False, False, False]], link)
-    pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
+    home = pa.evaluate("""()=>{ const $=i=>document.getElementById(i), vis=e=>e.checkVisibility({visibilityProperty:true}), o={}; if(!vis($('start'))) $('menuB').click(); __mb.bank(77); $('optB').click(); o.opt=[vis($('langSel')),vis($('start')),__mb.s.state];
+      const a=$('mute').textContent; $('mute2').click(); o.mute=[$('mute').textContent!==a,$('mute2').textContent===$('mute').textContent]; $('mute2').click(); $('optX').click(); o.back=vis($('start')); o.bank=$('mBank').textContent;
+      o.words=$('start').innerText.trim().split(/\\s+/).length; o.named=[...document.querySelectorAll('#start button')].every(e=>e.getAttribute('aria-label')||e.innerText.trim()); o.fits=$('start').scrollHeight<=innerHeight; return o; }""")
+    check("home: few words, everything fits, settings open and close", home == {"opt": [True, False, "menu"], "mute": [True, True], "back": True, "bank": "77", "words": home["words"], "named": True, "fits": True} and home["words"] <= 12, home)
+    pa.click("#optB"); pa.click("#langSel [lang=en]"); pa.wait_for_function("document.documentElement.lang==='en' && "+ready)
     check("language button works and is remembered", pa.inner_text("#play") == "Play" and pa.evaluate("document.documentElement.dir") == "ltr", pa.inner_text("#play"))
     ctx.close()
 
