@@ -99,7 +99,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .sw button{display:grid;place-items:center}
 .sw i{width:30px;height:18px;border-radius:9px}
 .seg small{display:block;font-size:12px;font-weight:800;color:#8a4b00}.seg small[hidden]{display:none}
-.gl{display:flex;justify-content:space-between}#gBuy:not(:disabled){background:#2e8b3a;box-shadow:0 5px 0 #1d5e26}#gBuy:disabled{background:#b9ab93;box-shadow:0 5px 0 #978a74}
+.gl{display:flex;justify-content:space-between}#gBuy{text-wrap:balance}#gBuy:not(:disabled){background:#2e8b3a;box-shadow:0 5px 0 #1d5e26}#gBuy:disabled{background:#b9ab93;box-shadow:0 5px 0 #978a74}
 @media(orientation:landscape){#garage{justify-items:right}}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:14px;text-align:start;font-size:14px}
 .keys span:nth-child(odd){font-weight:800;color:var(--leafD);white-space:nowrap}
@@ -883,14 +883,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;set
 const num=(v,a,b)=>{v=+v;return Number.isFinite(v)?Math.max(a,Math.min(b,v)):a;};
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
 [...$('seaSel').children].forEach((b,i)=>b.onclick=()=>{startSea=i;press($('seaSel'),i);resetWorld(i);});
-// peinture (c) et traînée (t) : un article non acheté s'essaie dans le garage, « want » est celui qu'on regarde
-const skins=new Set(store.get('skins','').split(',')),LOOK={c:[COLORS,'col'],t:[TRAILS,'trail']};let want=null;
+// peinture (c) et traînée (t) : un article non acheté s'essaie dans le garage ; want = ceux portés à l'essai, un par genre, achetés ensemble
+const skins=new Set(store.get('skins','').split(',')),LOOK={c:[COLORS,'col'],t:[TRAILS,'trail']};let want={};const wants=()=>Object.keys(want).map(k=>[k,want[k],LOOK[k][0][want[k]]]),wantCost=()=>wants().reduce((a,[,,q])=>a+q[2],0);
 const hasLook=(k,i)=>!LOOK[k][0][i][2]||skins.has(k+i),myLook=k=>{const i=Math.round(num(store.get(LOOK[k][1],0),0,LOOK[k][0].length-1));return hasLook(k,i)?i:0;};
 function setPaint(m,i){const [,h,,o]=COLORS[i];m.color.setHex(h);m.map=i===5?carbon:plain;m.roughness=.28;m.metalness=.1;m.emissive.setHex(o&&o.emissive||0);m.emissiveIntensity=o&&o.emissiveIntensity||1;if(o&&o.roughness){m.roughness=o.roughness;m.metalness=o.metalness;}}
-function wear(){const at=k=>want&&want.k===k?want.i:myLook(k),c=at('c');setPaint(paint,c);trail=at('t');press($('colSel'),c);press($('trSel'),trail);
+function wear(){const at=k=>k in want?want[k]:myLook(k),c=at('c');setPaint(paint,c);trail=at('t');press($('colSel'),c);press($('trSel'),trail);
  for(const [k,box] of [['c','colSel'],['t','trSel']])LOOK[k][0].forEach((q,i)=>{const b=$(box).children[i],e=b.querySelector('small'),own=hasLook(k,i);if(e)e.hidden=own;b.setAttribute('aria-label',own?q[0]:q[0]+', '+tr('{c} tickets',{c:q[2]}));});}
 for(const [k,box] of [['c','colSel'],['t','trSel']])LOOK[k][0].forEach((q,i)=>{const b=document.createElement('button'),e=document.createElement(k==='c'?'i':'span');if(k==='c')e.style.background=i===5?'repeating-conic-gradient(#17191d 0 25%,#4a505a 0 50%) 0 0/8px 8px':'#'+q[1].toString(16).padStart(6,'0');else e.textContent=q[0];b.append(e);if(q[2]){const p=document.createElement('small');p.textContent=q[2];b.append(p);}
- b.onclick=()=>{want=hasLook(k,i)?null:{k,i};if(!want)store.set(LOOK[k][1],i);wear();gShow();};$(box).append(b);});
+ b.onclick=()=>{const off=want[k]===i;delete want[k];if(hasLook(k,i))store.set(LOOK[k][1],i);else if(!off)want[k]=i;wear();gShow();};$(box).append(b);});
 wear();
 
 /* ---------- qualité, garage, classement ---------- */
@@ -899,11 +899,11 @@ const qTxt=()=>$('qualB').textContent=tr('Graphismes : '+QN[qual]);qTxt();
 $('qualB').onclick=()=>{qual={auto:'max',max:'low',low:'auto'}[qual];store.set('qual',qual);post=qual!=='low';pxr=qual==='max'?Math.min(DPR,2):qual==='low'?1:Math.min(DPR,1.75);sun.castShadow=true;slow=nF=0;resize();qTxt();prewarm();draw();};
 {const c=+store.get('car',0)||0;setCar(owned.has(c)&&CARS[c]?c:0);selCar=carId;}
 function gShow(){const c=CARS[selCar],own=owned.has(selCar);setCar(selCar);$('gName').textContent=c.name;$('gPerk').textContent=c.perk;$('gBank').textContent=bank;const b=$('gBuy');b.textContent=own?tr('Choisir et jouer'):tr('Acheter ({c} tickets)',{c:c.price});b.disabled=!own&&bank<c.price;if(own)store.set('car',selCar);
- if(want){const q=LOOK[want.k][0][want.i];b.textContent=tr('Acheter {n} ({c} tickets)',{n:q[0],c:q[2]});b.disabled=bank<q[2];}}
+ const w=wants(),c2=wantCost();if(w.length){b.textContent=tr('Acheter {n} ({c} tickets)',{n:w.map(q=>q[2][0]).join(' + '),c:c2});b.disabled=bank<c2;}}
 $('gar').onclick=()=>{resetWorld(startSea);state='garage';speed=0;show('garage');gShow();};
-$('gPrev').onclick=()=>{want=null;wear();selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{want=null;wear();selCar=(selCar+1)%CARS.length;gShow();};
-$('gBuy').onclick=()=>{audio();if(want){const {k,i}=want,c=LOOK[k][0][i][2];if(bank<c)return;bank-=c;skins.add(k+i);want=null;store.set('bank',bank);store.set('skins',[...skins].filter(Boolean).join(','));store.set(LOOK[k][1],i);chime();wear();gShow();return;}if(owned.has(selCar)){startRun();return;}bank-=CARS[selCar].price;owned.add(selCar);store.set('bank',bank);store.set('cars',[...owned].join(','));chime();gShow();};
-$('gBack').onclick=()=>{want=null;wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
+$('gPrev').onclick=()=>{want={};wear();selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{want={};wear();selCar=(selCar+1)%CARS.length;gShow();};
+$('gBuy').onclick=()=>{audio();const w=wants(),c=wantCost();if(w.length){if(bank<c)return;bank-=c;want={};for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}store.set('bank',bank);store.set('skins',[...skins].filter(Boolean).join(','));chime();wear();gShow();return;}if(owned.has(selCar)){startRun();return;}bank-=CARS[selCar].price;owned.add(selCar);store.set('bank',bank);store.set('cars',[...owned].join(','));chime();gShow();};
+$('gBack').onclick=()=>{want={};wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
 // classement partagé : deux fonctions SQL (supabase/migrations), la table elle-même est fermée
 // pid = identifiant secret du joueur, gardé dans ce navigateur
 let pid=store.get('pid','');if(!/^[0-9a-f-]{36}$/.test(pid)){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');pid=h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');store.set('pid',pid);}

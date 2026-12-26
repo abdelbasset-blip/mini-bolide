@@ -258,6 +258,11 @@ with sync_playwright() as p:
       __mb.bank(2600); $('gar').click(); C(6); $('gBuy').click(); o.gold=[L(),$('gBank').textContent]; const q=$('colSel').children, z=e=>e.querySelector('small').offsetHeight; o.price=[z(q[6]),z(q[5])>0]; T(3); $('gBuy').click(); o.fire=[L(),$('gBank').textContent];
       for(let i=0;i<60;i++) __mb.update(1/60); $('gBack').click(); o.free=JSON.stringify(run())===JSON.stringify(a); o.saved=['skins','col','trail','bank'].map(k=>localStorage.getItem('mb2_'+k)); return o; }""")
     pg.reload(); pg.wait_for_function(ready); sk["reload"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
+    # a paint and a trail together: one total, one purchase; a second tap drops an item, another paint replaces the first
+    two = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, L=()=>__mb.look.slice(0,2), C=i=>$('colSel').children[i].click(), T=i=>$('trSel').children[i].click(), B=()=>[L(),/\\d+/.exec($('gBuy').textContent)?.[0],$('gBuy').disabled];
+      __mb.bank(799); $('gar').click(); C(4); C(5); T(2); o.poor=B(); $('gBuy').click(); o.kept=$('gBank').textContent; T(2); o.drop=B(); T(1); C(0); o.only=B(); C(4); o.both=B();
+      $('gBuy').click(); o.after=[L(),$('gBank').textContent,localStorage.getItem('mb2_skins')]; C(5); $('gNext').click(); o.next=L(); $('gPrev').click(); $('gBack').click(); return o; }""")
+    check("garage: buy a paint and a trail together", two == {"poor": [[5, 2], "1200", True], "kept": "799", "drop": [[5, 3], "700", False], "only": [[0, 1], "200", False], "both": [[4, 1], "500", False], "after": [[4, 1], "299", "c6,t3,t1,c4"], "next": [4, 1]}, two)
     sk["cheat"] = pg.evaluate("localStorage.setItem('mb2_skins',''), 1"); pg.reload(); pg.wait_for_function(ready); sk["cheat"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
     check("garage skins: try, buy, keep, no effect on the run", sk["poor"] == [[6, 0], True] and sk["left"] == [1, 0] and sk["gold"] == [[6, 0], "1100"] and sk["price"] == [0, True] and sk["fire"] == [[6, 3], "100"] and sk["free"] and sk["saved"][:3] == ["c6,t3", "6", "3"] and sk["reload"] == [6, 3] and sk["cheat"] == [0, 0], sk)
     pg.evaluate(JS)
