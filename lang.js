@@ -55,6 +55,7 @@ const DICT={
 "Erreur critique":["خطأ خطير","Critical error"],"Bourrage papier":["الورق عالق في الطابعة","Paper jam"],"Serveur en panne":["الخادم معطّل","Server down"],"Bloqué par le firewall":["أوقفك جدار الحماية","Blocked by the firewall"],"Poste infecté":["أصابك فيروس","Computer infected"],"Coupure réseau":["انقطعت الشبكة","Network outage"],"Fichiers chiffrés":["تم تشفير ملفاتك","Files encrypted"],
 "Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
 // mondes cachés
+"Égypte":["مصر","Egypt"],"Désert d’Égypte !":["صحراء مصر!","Desert of Egypt!"],"Sortie du désert":["خرجت من الصحراء","Out of the desert"],
 "Océan":["البحر","Ocean"],"Route de verre !":["طريق الزجاج!","Glass road!"],"Retour sur la terre":["عدت إلى اليابسة","Back on land"],
 "Tunnel":["نفق","Tunnel"],"Tunnel secret !":["النفق السري!","Secret tunnel!"],"Plus dur, mais plus riche":["أصعب قليلًا، لكن الجائزة أكبر","Harder, but richer"],"Sortie du tunnel":["خرجت من النفق","Out of the tunnel"],
 // partage

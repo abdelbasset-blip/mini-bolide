@@ -258,6 +258,11 @@ with sync_playwright() as p:
       __mb.bank(2600); $('gar').click(); C(6); $('gBuy').click(); o.gold=[L(),$('gBank').textContent]; const q=$('colSel').children, z=e=>e.querySelector('small').offsetHeight; o.price=[z(q[6]),z(q[5])>0]; T(3); $('gBuy').click(); o.fire=[L(),$('gBank').textContent];
       for(let i=0;i<60;i++) __mb.update(1/60); $('gBack').click(); o.free=JSON.stringify(run())===JSON.stringify(a); o.saved=['skins','col','trail','bank'].map(k=>localStorage.getItem('mb2_'+k)); return o; }""")
     pg.reload(); pg.wait_for_function(ready); sk["reload"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
+    # a paint and a trail together: one total, one purchase; a second tap drops an item, another paint replaces the first
+    two = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, L=()=>__mb.look.slice(0,2), C=i=>$('colSel').children[i].click(), T=i=>$('trSel').children[i].click(), B=()=>[L(),/\\d+/.exec($('gBuy').textContent)?.[0],$('gBuy').disabled];
+      __mb.bank(799); $('gar').click(); C(4); C(5); T(2); o.poor=B(); $('gBuy').click(); o.kept=$('gBank').textContent; T(2); o.drop=B(); T(1); C(0); o.only=B(); C(4); o.both=B();
+      $('gBuy').click(); o.after=[L(),$('gBank').textContent,localStorage.getItem('mb2_skins')]; C(5); $('gNext').click(); o.next=L(); $('gPrev').click(); $('gBack').click(); return o; }""")
+    check("garage: buy a paint and a trail together", two == {"poor": [[5, 2], "1200", True], "kept": "799", "drop": [[5, 3], "700", False], "only": [[0, 1], "200", False], "both": [[4, 1], "500", False], "after": [[4, 1], "299", "c6,t3,t1,c4"], "next": [4, 1]}, two)
     sk["cheat"] = pg.evaluate("localStorage.setItem('mb2_skins',''), 1"); pg.reload(); pg.wait_for_function(ready); sk["cheat"] = pg.evaluate("__mb.manual(), __mb.look.slice(0,2)")
     check("garage skins: try, buy, keep, no effect on the run", sk["poor"] == [[6, 0], True] and sk["left"] == [1, 0] and sk["gold"] == [[6, 0], "1100"] and sk["price"] == [0, True] and sk["fire"] == [[6, 3], "100"] and sk["free"] and sk["saved"][:3] == ["c6,t3", "6", "3"] and sk["reload"] == [6, 3] and sk["cheat"] == [0, 0], sk)
     pg.evaluate(JS)
@@ -268,11 +273,11 @@ with sync_playwright() as p:
       H.start(0); wait(); const q0=__mb.tun; let t0=__mb.s.T, seen=false; o.sign=Math.round((q0.d-__mb.s.traveled)/__mb.s.speed); while(__mb.tun){ H.step(); seen=seen||!!(__mb.tun&&__mb.tun.in); } o.ignored=!seen&&__mb.s.T>t0&&__mb.outside;
       const trip=w=>{ __mb.world(w); H.start(3); wait(); const at=__mb.s.runT, q=go(); H.step(); const a={...__mb.s}, hid=!__mb.outside; let n=new Set(), i=0, T=a.T, b; while(__mb.tun&&i++<3000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') n.add(t); T=__mb.s.T; b={...__mb.s}; H.step(); if(i%300===0) __mb.draw(); }
         const c={...__mb.s}; __mb.draw(); return {at:Math.round(at), hid, sec:Math.round(c.runT-a.runT), waits:T===a.T, obstacles:n.size, pay:[c.score-b.score>=150, c.tickets-b.tickets>=10], road:__mb.outside, near:__mb.things.filter(t=>t.type!=='deco'&&t.type!=='ticket'&&t.d<c.traveled+25).length}; };
-      o.trip=trip(0); o.sea=trip(1); const g=mem(); trip(0); trip(1); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3; __mb.world(-1); const ws=new Set(); for(let i=0;i<9;i++){ H.start(3); wait(); ws.add(__mb.tun.w); } o.worlds=ws.size;
+      o.trip=trip(0); o.sea=trip(1); o.egypt=trip(2); const g=mem(); trip(0); trip(1); trip(2); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3; __mb.world(-1); const ws=new Set(); for(let i=0;i<9;i++){ H.start(3); wait(); ws.add(__mb.tun.w); } o.worlds=ws.size;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); $('pauseB').click(); $('quit').click(); o.quit=__mb.outside&&!__mb.tun;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); __mb.give(1); __mb.bank(500); for(const t of __mb.things) t.done=true; i=0; while(__mb.s.state!=='over'&&i++<900){ if(i%120===1) __mb.fn.addWall(__mb.s.traveled+4,[0,1,2]); __mb.update(1/60); } o.over=[__mb.s.state,!!__mb.tun&&__mb.tun.in]; $('menuB').click(); o.menu=__mb.outside; return o; }""")
     ok = lambda k: k["hid"] and 20 <= k["sec"] <= 30 and k["waits"] and k["obstacles"] > 12 and k["pay"] == [True, True] and k["road"] and k["near"] == 0
-    check("hidden worlds (tunnel, ocean): optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and ok(tn["trip"]) and ok(tn["sea"]) and tn["worlds"] == 2, tn)
+    check("hidden worlds (tunnel, ocean, Egypt): optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and ok(tn["trip"]) and ok(tn["sea"]) and ok(tn["egypt"]) and tn["worlds"] >= 2, tn)
     check("hidden worlds: no GPU leak, boss still comes, quit and game over bring the road back", tn["leak"] <= 6 and tn["boss"] and tn["quit"] and tn["over"] == ["over", True] and tn["menu"], tn)
 
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
