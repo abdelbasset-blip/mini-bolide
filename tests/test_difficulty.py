@@ -1,4 +1,4 @@
-"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, tunnel, friends race. Usage: python3 tests/test_difficulty.py
+"""Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, hidden worlds, friends race. Usage: python3 tests/test_difficulty.py
 The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
 import http.server, mimetypes, os, pathlib, re, shutil, sys, threading
@@ -135,7 +135,7 @@ with sync_playwright() as p:
             const w=document.getElementById('bossN').textContent; (t.kind==='bomb'?boss[w]??=[]:t.type==='key'?keys[w]??=[]:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
           if(!(hits&&i%900<120) && (t.type==='block'||t.type==='gap')) t.done=true; }
         const q=__mb.tun; // near the tunnel: take it or stay in the middle
-        if(q&&!q.in&&!q.miss){ lane[q.id]=q.l; __mb.move((enter?q.l:1)-__mb.s.lane); } else if(i%50===0) __mb.move(i%100?1:-1);
+        if(q&&!q.in&&!q.miss){ lane[q.id]=q.l+'.'+q.w; __mb.move((enter?q.l:1)-__mb.s.lane); } else if(i%50===0) __mb.move(i%100?1:-1);
         __mb.update(1/fps);
         if(__mb.tun&&__mb.tun.in&&!inside){ inside=true; for(const k of Object.keys(rows)){ const m=k.match(/^row(\\d+)\\.(\\d+)$/); if(m&&+m[1]===__mb.tun.id&&+m[2]>=__mb.tun.row) delete rows[k]; } } if(!__mb.tun) inside=false; }
       const o={rows,boss,keys,mis,lane,season:__mb.s.season}; document.getElementById('pauseB').click(); document.getElementById('quit').click(); return o; }"""
@@ -265,13 +265,14 @@ with sync_playwright() as p:
     tn = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, mem=()=>__mb.info.memory.geometries, wait=()=>{ let i=0; while(!__mb.tun&&i++<9000) H.step(); };
       const go=()=>{ const q=__mb.tun; __mb.move(q.l-__mb.s.lane); let i=0; while(!q.in&&i++<900) H.step(); return q; };
       H.start(0); wait(); const q0=__mb.tun; let t0=__mb.s.T, seen=false; o.sign=Math.round((q0.d-__mb.s.traveled)/__mb.s.speed); while(__mb.tun){ H.step(); seen=seen||!!(__mb.tun&&__mb.tun.in); } o.ignored=!seen&&__mb.s.T>t0&&__mb.outside;
-      const trip=()=>{ H.start(3); wait(); const at=__mb.s.runT, q=go(); H.step(); const a={...__mb.s}, hid=!__mb.outside; let n=new Set(), i=0, T=a.T, b; while(__mb.tun&&i++<3000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') n.add(t); T=__mb.s.T; b={...__mb.s}; H.step(); if(i%300===0) __mb.draw(); }
+      const trip=w=>{ __mb.world(w); H.start(3); wait(); const at=__mb.s.runT, q=go(); H.step(); const a={...__mb.s}, hid=!__mb.outside; let n=new Set(), i=0, T=a.T, b; while(__mb.tun&&i++<3000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') n.add(t); T=__mb.s.T; b={...__mb.s}; H.step(); if(i%300===0) __mb.draw(); }
         const c={...__mb.s}; __mb.draw(); return {at:Math.round(at), hid, sec:Math.round(c.runT-a.runT), waits:T===a.T, obstacles:n.size, pay:[c.score-b.score>=150, c.tickets-b.tickets>=10], road:__mb.outside, near:__mb.things.filter(t=>t.type!=='deco'&&t.type!=='ticket'&&t.d<c.traveled+25).length}; };
-      o.trip=trip(); const g=mem(); trip(); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3;
+      o.trip=trip(0); o.sea=trip(1); const g=mem(); trip(0); trip(1); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3; __mb.world(-1); const ws=new Set(); for(let i=0;i<9;i++){ H.start(3); wait(); ws.add(__mb.tun.w); } o.worlds=ws.size;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); $('pauseB').click(); $('quit').click(); o.quit=__mb.outside&&!__mb.tun;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); __mb.give(1); __mb.bank(500); for(const t of __mb.things) t.done=true; i=0; while(__mb.s.state!=='over'&&i++<900){ if(i%120===1) __mb.fn.addWall(__mb.s.traveled+4,[0,1,2]); __mb.update(1/60); } o.over=[__mb.s.state,!!__mb.tun&&__mb.tun.in]; $('menuB').click(); o.menu=__mb.outside; return o; }""")
-    k = tn["trip"]; check("tunnel: optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and k["hid"] and 20 <= k["sec"] <= 30 and k["waits"] and k["obstacles"] > 12 and k["pay"] == [True, True] and k["road"] and k["near"] == 0, tn)
-    check("tunnel: no GPU leak, boss still comes, quit and game over bring the road back", tn["leak"] <= 6 and tn["boss"] and tn["quit"] and tn["over"] == ["over", True] and tn["menu"], tn)
+    ok = lambda k: k["hid"] and 20 <= k["sec"] <= 30 and k["waits"] and k["obstacles"] > 12 and k["pay"] == [True, True] and k["road"] and k["near"] == 0
+    check("hidden worlds (tunnel, ocean): optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and ok(tn["trip"]) and ok(tn["sea"]) and tn["worlds"] == 2, tn)
+    check("hidden worlds: no GPU leak, boss still comes, quit and game over bring the road back", tn["leak"] <= 6 and tn["boss"] and tn["quit"] and tn["over"] == ["over", True] and tn["menu"], tn)
 
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
