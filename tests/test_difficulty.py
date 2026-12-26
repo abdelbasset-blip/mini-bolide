@@ -134,6 +134,7 @@ with sync_playwright() as p:
         for(const t of __mb.things){ if(!seen.has(t)&&!['deco','ticket'].includes(t.type)){ seen.add(t);
             const w=document.getElementById('bossN').textContent; (t.kind==='bomb'?boss[w]??=[]:t.type==='key'?keys[w]??=[]:rows[t.row]??=[]).push([t.type,t.kind==='monitor'||!t.kind?t.k||'':t.kind,t.mid??t.x].join(' ')); }
           if(!(hits&&i%900<120) && (t.type==='block'||t.type==='gap')) t.done=true; }
+        if(hits) __mb.turbo(); // only one of the two players uses the turbo
         const q=__mb.tun; // near the tunnel: take it or stay in the middle
         if(q&&!q.in&&!q.miss){ lane[q.id]=q.l+'.'+q.w; __mb.move((enter?q.l:1)-__mb.s.lane); } else if(i%50===0) __mb.move(i%100?1:-1);
         __mb.update(1/fps);
@@ -167,8 +168,21 @@ with sync_playwright() as p:
         if(b&&!b.mini) o.season=x.runT; for(const t of __mb.things) if(t.type==='ticket') t.done=true; H.collect(); }
       $('pauseB').click(); $('quit').click(); return o; }"""
     w, l = pg.evaluate(M, True), pg.evaluate(M, False)
-    check("mini-boss: arrives early on a clear road, beatable", 44 < w["at"] < 47 and w["win"] and w["tickets"] == 5 and w["last"]-w["at"] < 13 and w["rows"] == 0 and w["season"] > 140, w)
+    check("mini-boss: arrives early on a clear road, beatable", 44 < w["at"] < 47 and w["win"] and w["tickets"] == 5 and w["last"]-w["at"] < 16 and w["rows"] == 0 and w["season"] > 140, w)
     check("mini-boss: leaves by itself and steals nothing", l["win"] is False and l["tickets"] == 0 and l["last"]-l["at"] < 17 and l["season"] > 140, l)
+
+    # turbo: charged by tickets, used when wanted, breaks obstacles, blocked in front of a boss
+    tb = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}; H.start(0); o.early=__mb.turbo(); let i=0; while(__mb.nitro<50&&i++<4000){ const k=__mb.things.find(t=>t.type==='ticket'&&!t.done&&t.d>__mb.s.traveled+1); if(k){ const l=Math.round(k.x/1.6)+1; if(l!==__mb.s.lane) __mb.move(Math.sign(l-__mb.s.lane)); if(k.y>1&&k.d-__mb.s.traveled<5) __mb.jump(); } H.collect(); }
+      __mb.draw(); o.at=Math.round(__mb.s.runT); o.on=$('nitro').className; const q=$('nitro').getBoundingClientRect(), tap=(x,y)=>{ for(const e of ['pointerdown','pointerup']) $('c').dispatchEvent(new PointerEvent(e,{clientX:x,clientY:y,pointerId:1})); };
+      while(__mb.s.y>0||__mb.s.boostT>0) H.step(); for(i=0;i<150;i++) H.step(); const v=__mb.s.speed; tap(q.left+38,q.top+38); o.boost=__mb.s.boostT; o.left=__mb.nitro; for(i=0;i<60;i++) H.step(); o.faster=__mb.s.speed/v>1.3; o.ground=__mb.s.y===0;
+      __mb.give(3); __mb.fn.addWall(__mb.s.traveled+6,[0,1,2]); for(i=0;i<40;i++) __mb.update(1/60); o.lives=__mb.s.lives; tap(q.left+38,q.top+38); __mb.update(1/60); o.jump=__mb.s.y>0;
+      i=0; while(!__mb.boss&&i++<4000) H.step(); __mb.charge(); o.boss=__mb.turbo(); o.kept=__mb.nitro; $('pauseB').click(); $('quit').click(); return o; }""")
+    check("turbo: tickets charge it, a tap uses it, not in front of a boss", tb["early"] is False and 15 < tb["at"] < 60 and tb["on"] == "on" and tb["boost"] == 3 and tb["left"] == 0 and tb["faster"] and tb["ground"] and tb["lives"] == 3 and tb["jump"] and tb["boss"] is False and tb["kept"] == 50, tb)
+
+    # bosses dodge some shots, never two in a row, and stay beatable
+    dg = pg.evaluate("""()=>{ const runs=[]; for(const sea of [0,1,2,3,0,3]){ H.start(sea); H.until(13); __mb.time(__mb.s.T+__mb.timeLeft()-34); let n=0; while((!__mb.boss||__mb.boss.mini)&&n++<3000) H.step(); const seq=[]; let last=0, b=__mb.boss; while(__mb.boss&&!b.out&&n++<6000){ for(const q of b.shots) if(!q.seen){ q.seen=1; seq.push(q.to?'d':'h'); }
+        const k=__mb.things.find(t=>t.type==='key'&&!t.done&&t.d>__mb.s.traveled-1); if(k){ const l=Math.round(k.x/1.6)+1; if(l!==__mb.s.lane) __mb.move(Math.sign(l-__mb.s.lane)); } for(const t of __mb.things) if(t.type==='block') t.done=true; __mb.update(1/60); } runs.push([sea,b.max,seq.join(''),!!b.win]); } return runs; }""")
+    check("bosses: dodge, never twice in a row, always beatable", all(q[3] and "dd" not in q[2] and q[2].count("d") <= 2 for q in dg) and any("d" in q[2] for q in dg), dg)
 
     # first run: the game waits for each gesture, then never shows it again
     f = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), key=k=>dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})), o={tips:[],waits:[]};
