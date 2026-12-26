@@ -163,6 +163,7 @@ with sync_playwright() as p:
         if(b&&b.mini&&!b.out){ o.last=x.runT; for(const t of __mb.things) if(t.kind!=='bomb'&&['block','gap'].includes(t.type)&&t.d>x.traveled&&t.d<x.traveled+60) o.rows++;
           const k=__mb.things.find(t=>t.type==='key'&&t.d>x.traveled-1); if(k){ const l=Math.round(k.x/1.6)+1; if(win?l!==x.lane:l===x.lane) __mb.move(win?Math.sign(l-x.lane):l?-1:1); } }
         if(b&&b.out&&b.mini&&o.win===undefined){ o.win=!!b.win; o.tickets=x.tickets-t0; }
+        if(__mb.tun) __mb.move(1-x.lane); // stay on the road: a hidden world would delay the season boss
         if(b&&!b.mini) o.season=x.runT; for(const t of __mb.things) if(t.type==='ticket') t.done=true; H.collect(); }
       $('pauseB').click(); $('quit').click(); return o; }"""
     w, l = pg.evaluate(M, True), pg.evaluate(M, False)
