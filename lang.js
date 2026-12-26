@@ -54,6 +54,8 @@ const DICT={
 "Nouveau record !":["رقم قياسي جديد!","New best score!"],"Record : {b}":["الرقم القياسي: {b}","Best: {b}"],"Restaurer le backup ({c} tickets)":["استعد النسخة الاحتياطية ({c} تذكرة)","Restore the backup ({c} tickets)"],"Backup restauré":["تمت استعادة النسخة","Backup restored"],
 "Erreur critique":["خطأ خطير","Critical error"],"Bourrage papier":["الورق عالق في الطابعة","Paper jam"],"Serveur en panne":["الخادم معطّل","Server down"],"Bloqué par le firewall":["أوقفك جدار الحماية","Blocked by the firewall"],"Poste infecté":["أصابك فيروس","Computer infected"],"Coupure réseau":["انقطعت الشبكة","Network outage"],"Fichiers chiffrés":["تم تشفير ملفاتك","Files encrypted"],
 "Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
+// tunnel
+"Tunnel":["نفق","Tunnel"],"Tunnel secret !":["النفق السري!","Secret tunnel!"],"Plus dur, mais plus riche":["أصعب قليلًا، لكن الجائزة أكبر","Harder, but richer"],"Sortie du tunnel":["خرجت من النفق","Out of the tunnel"],
 // partage
 "Partager":["شارك نتيجتي","Share"],"Partage impossible":["تعذّرت المشاركة","Could not share"],"Tu peux me battre ?":["هل يمكنك أن تغلبني؟","Can you beat me?"],
 "J’ai fait {s} au défi du jour de Mini Bolide. Tu peux me battre ?":["حققت {s} في تحدي اليوم في لعبة Mini Bolide. هل يمكنك أن تغلبني؟","I scored {s} in today's Mini Bolide challenge. Can you beat me?"],
