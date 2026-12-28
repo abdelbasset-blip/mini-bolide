@@ -340,7 +340,7 @@ with sync_playwright() as p:
     G, lose = {}, []
     pg.evaluate("__mb.manual()")
     def garage(rt):
-        q = json.loads(rt.request.post_data); g = G.get(q["p_code"])
+        q = json.loads(rt.request.post_data); assert all(re.fullmatch("[ctd][0-9]{1,2}", k) for k in q["p_skins"]); g = G.get(q["p_code"])
         if q["p_new"]: g = G[q["p_code"]] = {"nets": {}, "cars": set(), "skins": set(), "best": 0, "info": "", "name": "", "pid": q["p_id"]}
         if not g: return rt.fulfill(body="null", content_type="application/json")
         g["nets"][q["p_dev"]] = q["p_net"]; g["cars"] |= set(q["p_cars"]); g["skins"] |= set(q["p_skins"])
@@ -357,7 +357,7 @@ with sync_playwright() as p:
     def use(d, code): d.evaluate("c=>{const $=i=>document.getElementById(i);$('optB').click();$('savB').click();$('vIn').value=c;$('vUse').click()}", code); d.wait_for_timeout(150)
     def loaded(d): d.wait_for_function(ready); d.evaluate("__mb.manual()")
     wake = "document.dispatchEvent(new Event('visibilitychange'))"; rc = {}
-    d1 = device(bank="2000", cars="0,4", skins="c6", best="900", nick="Lina"); d2 = device(bank="300", cars="0,1", best="50")
+    d1 = device(bank="2000", cars="0,4", skins="c6,d1", best="900", nick="Lina"); d2 = device(bank="300", cars="0,1", best="50")
     d1.evaluate("document.getElementById('optB').click();document.getElementById('savB').click();document.getElementById('vNew').click()"); d1.wait_for_timeout(200)
     code = d1.evaluate("document.getElementById('vCode').textContent"); rc["code"] = bool(re.fullmatch("([A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}", code))
     use(d2, "AAAA-BBBB-CCCC"); rc["wrong"] = [d2.evaluate("document.getElementById('vInfo').textContent")[:12], has(d2)[0]]
@@ -367,7 +367,7 @@ with sync_playwright() as p:
     d1.evaluate(wake); rc["bought"] = [has(d1)[:2], has(d2)[:2]]
     d3 = device(bank="70", code="ZZZZYYYYXXXX", dev="aaaaaaaaaa"); use(d3, code); rc["ask"] = [d3.evaluate("localStorage.mb2_code"), has(d3)[0]]
     d3.evaluate("document.getElementById('vUse').click()"); d3.wait_for_function("localStorage.getItem('mb2_code')!=='ZZZZYYYYXXXX'"); loaded(d3); rc["switched"] = has(d3)[:2]
-    check("recovery code: one garage on every device, tickets never doubled", rc == {"code": True, "wrong": ["Code inconnu", "300"], "joined": ["2300", "0,1,4", "c6", "900", "Lina"], "pid": True,
+    check("recovery code: one garage on every device, tickets never doubled", rc == {"code": True, "wrong": ["Code inconnu", "300"], "joined": ["2300", "0,1,4", "c6,d1", "900", "Lina"], "pid": True,
         "bought": [["1400", "0,1,3,4"]]*2, "ask": ["ZZZZYYYYXXXX", "70"], "switched": ["1400", "0,1,3,4"]}, rc)
     for d in (d1, d2, d3): d.context.close()
     # no sound while the game is in the background; a one-time reminder to save the garage
@@ -376,17 +376,24 @@ with sync_playwright() as p:
     check("sound stops when the game goes to the background and comes back", snd == ["suspended", "running", "pause"], snd)
     tip = d.evaluate("""()=>{ const $=i=>document.getElementById(i), vis=i=>$(i).checkVisibility({visibilityProperty:true}), o=[]; $('quit').click(); $('gar').click(); o.push(vis('gSave')); $('gSave').click(); o.push(vis('vNew')); $('vX').click(); o.push(vis('garage'),vis('gSave')); $('gBack').click(); $('gar').click(); o.push(vis('gSave')); $('gBack').click(); return o; }""")
     check("garage: reminder to save it with a code, shown once", tip == [True, True, True, False, False], tip); d.context.close()
+    # drivers: one row shown at a time, bought like a paint, visible in every car, look only
+    d = device(bank="1000", cars="0,1,2,3,4", savTip="1")
+    dv = d.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}, rows=()=>['colSel','trSel','drSel'].map(i=>+$(i).checkVisibility()).join(''); $('gar').click(); o.rows=[rows()]; $('gTab').children[1].click(); o.rows.push(rows()); $('gTab').children[2].click(); o.rows.push(rows());
+      $('drSel').children[3].click(); o.dear=[__mb.driver,$('gBuy').disabled]; $('drSel').children[2].click(); o.price=/[0-9]{3,4}/.exec($('gBuy').textContent)[0]; $('gBuy').click(); o.own=['skins','drv','bank'].map(k=>localStorage.getItem('mb2_'+k));
+      o.cars=[0,1,2,3,4].map(()=>{ $('gNext').click(); let v=0; __mb.scene.traverseVisible(q=>{ if(q.material&&q.material.emissive&&q.material.emissive.getHex()===0x35ff7a) v++; }); return v>0; }); $('drSel').children[3].click(); $('gBack').click(); o.kept=__mb.driver; o.fits=document.documentElement.scrollWidth<=innerWidth; return o; }""")
+    d.reload(); d.wait_for_function(ready); dv["reload"] = d.evaluate("__mb.driver"); d.context.close()
+    check("drivers: tried, bought once, seen in every car, kept", dv == {"rows": ["100", "010", "001"], "dear": [3, True], "price": "800", "own": ["d2", "2", "200"], "cars": [True]*5, "kept": 2, "fits": True, "reload": 2}, dv)
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.chs=chs; window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
       H.start(0); __mb.give(0); $('pauseB').click(); $('quit').click();
       $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300);
-      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:6,t:2,r:true,d:0,...x}}});
+      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:6,t:2,h:2,r:true,d:0,...x}}});
       send({}); $('sReady').click(); await w(50); send({go:{id:'g1',seed:5}});
       let i=0; while(__mb.s.state!=='play' && i++<600) __mb.update(1/60);
       const start=__mb.s.state; __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); const sp=__mb.s.speed; let low=sp;
       for(i=0;i<120;i++){ __mb.update(1/60); low=Math.min(low,__mb.s.speed); }
-      const gold=()=>{let n=0;__mb.scene.traverse(e=>{const q=e.material;if(q&&q!==__mb.paint&&q.metalness===1&&q.color&&q.clearcoat===1)n++;});return n>0;};
+      const gold=()=>{let n=0;__mb.scene.traverse(e=>{const q=e.material;if(q&&q!==__mb.paint&&q.metalness===1&&q.color&&q.clearcoat===1)n++;});return n>0;}, hacker=()=>{let n=0;__mb.scene.traverseVisible(e=>{const q=e.material;if(q&&q.emissive&&q.emissive.getHex()===0x35ff7a)n++;});return n>0;};
       send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); const g=__mb.ghosts.length; let stars=0; for(i=0;i<40;i++){ send({s:'g1',d:__mb.s.traveled+6,v:__mb.s.speed}); __mb.update(1/60); stars=Math.max(stars,__mb.look[2]); }
       // collisions: pushed one lane, then off the road, then back; pushing the other; braking behind the other
       const near=(x,dz,n,f)=>{ for(let j=0;j<n;j++){ for(const t of __mb.things) if(t.type!=='deco') t.done=true; send({s:'g1',d:__mb.s.traveled+dz,v:__mb.s.speed,x:typeof x==='function'?x(j/n):x}); __mb.update(1/60); f&&f(); } };
@@ -397,7 +404,7 @@ with sync_playwright() as p:
       const sent=[], real=window.fetch; window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body)]); return fn==='submit_race'?new Response(null,{status:204}):new Response(JSON.stringify([{place:1,name:'me',wins:3,races:5,best:98765,me:true}])); };
       window.after=async()=>{ await w(50); const T=n=>{for(let j=0;j<n;j++)__mb.update(1/60)}, e={}; T(30); e.first=__mb.race.w; send({s:'g1',f:1,d:2400}); T(30); e.second=__mb.race.w;
         $('rAgain').click(); T(30); $('sLen').children[0].click(); send({}); T(30); e.mine=[$('sLen').children[0].getAttribute('aria-pressed'),$('sLen').children[0].disabled]; send({go:{id:'g2',seed:5,l:0}}); T(30); e.next=[__mb.race.len,__mb.race.w]; const q=sent.filter(z=>z[0]==='submit_race'); $('rQuit').click(); $('brd').click(); await w(50); $('bTab').children[2].click(); await w(50); const li=$('bList').children[0]; const o={e,n:q.length,race:q[0]&&q[0][1].p_race,ms:q[0]&&q[0][1].p_ms>55000,keys:q[0]&&Object.keys(q[0][1]).sort().join(),left:localStorage.getItem('mb2_race'),row:li.textContent,send:$('bSend').offsetParent!==null}; window.fetch=real; $('bBack').click(); return o; };
-      return {c, y, start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), stars:stars>0, tunnel:(()=>{ let n=0, seen=false; while(__mb.s.state==='play'&&n++<9000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); seen=seen||!!__mb.tun; } return [__mb.s.state,seen]; })()}; }""")
+      return {c, y, start, hit:low<sp*.6, state:__mb.s.state, ghost:g, gold:gold(), hacker:hacker(), stars:stars>0, tunnel:(()=>{ let n=0, seen=false; while(__mb.s.state==='play'&&n++<9000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') t.done=true; __mb.update(1/60); seen=seen||!!__mb.tun; } return [__mb.s.state,seen]; })()}; }""")
     check("a hit in a friends race never ends it", [m[k] for k in ("start", "hit", "state")] == ["play", True, "play"], m)
     check("no tunnel in a friends race", m["tunnel"] == ["over", False], m["tunnel"])
     check("race: cars collide, push each other, leave the road and come back", m["c"] == {"a": 1, "pushed": 2, "off": [True, True, "play"], "back": [True, True], "push": [1, True], "rear": True}, m["c"])
@@ -411,7 +418,7 @@ with sync_playwright() as p:
       const o={end:__mb.s.state,out}; $('rQuit').click(); await w(50); return o; }""", a) for a in ([60, False], [30, True])]
     ra, rb = (q["out"] for q in rs); cnt = [sum(" walker " in x for x in ra), sum(x[-1] != " " for x in ra)]
     check("race: same people and oncoming viruses for everyone", ra == rb and len(ra) > 60 and min(cnt) >= 2 and rs[0]["end"] == rs[1]["end"] == "over", [len(ra), len(rb), cnt, [z for z in zip(ra, rb) if z[0] != z[1]][:3]])
-    check("a friend's skin shows in the race", m["ghost"] == 1 and m["gold"] and m["stars"], m)
+    check("a friend's skin and driver show in the race", m["ghost"] == 1 and m["gold"] and m["hacker"] and m["stars"], m)
     check("no script errors", not errs, errs[:2])
     b.close()
 sys.exit(0 if all(results) else 1)
