@@ -1,7 +1,7 @@
 """Tests: difficulty, saving, GPU memory, leaderboard, languages, daily challenge, mini-boss, first run, sharing, offline, garage skins, hidden worlds, friends race. Usage: python3 tests/test_difficulty.py
 The game is driven through window.__mb.
 Browser: CHROME_PATH if set, else the installed google-chrome, else Playwright's own Chromium."""
-import http.server, mimetypes, os, pathlib, re, shutil, sys, threading
+import json, http.server, mimetypes, os, pathlib, re, shutil, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -309,6 +309,39 @@ with sync_playwright() as p:
     check("hidden worlds (tunnel, ocean, Egypt, forest): optional, 20 to 30 s, the season waits, pays at the exit", tn["sign"] >= 4 and tn["ignored"] and ok(tn["trip"]) and ok(tn["sea"]) and ok(tn["egypt"]) and ok(tn["forest"]) and tn["worlds"] >= 2, tn)
     check("hidden worlds: no GPU leak, boss still comes, quit and game over bring the road back", tn["leak"] <= 6 and tn["boss"] and tn["quit"] and tn["over"] == ["over", True] and tn["menu"], tn)
 
+    # recovery code: two devices share one garage; a lost answer or a repeated send never changes the tickets
+    G, lose = {}, []
+    pg.evaluate("__mb.manual()")
+    def garage(rt):
+        q = json.loads(rt.request.post_data); g = G.get(q["p_code"])
+        if q["p_new"]: g = G[q["p_code"]] = {"nets": {}, "cars": set(), "skins": set(), "best": 0, "info": "", "name": "", "pid": q["p_id"]}
+        if not g: return rt.fulfill(body="null", content_type="application/json")
+        g["nets"][q["p_dev"]] = q["p_net"]; g["cars"] |= set(q["p_cars"]); g["skins"] |= set(q["p_skins"])
+        if q["p_best"] > g["best"]: g["best"], g["info"] = q["p_best"], q["p_info"]
+        if q["p_name"]: g["name"] = q["p_name"]
+        if lose: lose.pop(); return rt.abort()
+        rt.fulfill(json={**{k: g[k] for k in ("best", "info", "name", "pid")}, "bank": sum(g["nets"].values()), "cars": sorted(g["cars"]), "skins": sorted(g["skins"])})
+    def device(**kv):
+        c = b.new_context(viewport={"width": 320, "height": 480}, locale="fr-FR"); d = c.new_page(); d.set_default_timeout(60000); d.on("pageerror", lambda e: errs.append(str(e)))
+        d.route("**/*", serve); d.route("**/rpc/*", lambda rt: rt.abort()); d.route("**/rpc/sync_garage", garage)
+        d.goto("http://game.test/lang.js"); d.evaluate("o=>{for(const k in o)localStorage.setItem('mb2_'+k,o[k])}", {"tuto": "1", "qual": "low", **kv}); d.goto("http://game.test/"); d.wait_for_function(ready); d.evaluate("__mb.manual()"); return d
+    def has(d): d.wait_for_timeout(150); return d.evaluate("['bank','cars','skins','best','nick'].map(k=>{const v=localStorage.getItem('mb2_'+k)||'';return k==='cars'||k==='skins'?v.split(',').sort().join():v})")
+    def use(d, code): d.evaluate("c=>{const $=i=>document.getElementById(i);$('optB').click();$('savB').click();$('vIn').value=c;$('vUse').click()}", code); d.wait_for_timeout(150)
+    def loaded(d): d.wait_for_function(ready); d.evaluate("__mb.manual()")
+    wake = "document.dispatchEvent(new Event('visibilitychange'))"; rc = {}
+    d1 = device(bank="2000", cars="0,4", skins="c6", best="900", nick="Lina"); d2 = device(bank="300", cars="0,1", best="50")
+    d1.evaluate("document.getElementById('optB').click();document.getElementById('savB').click();document.getElementById('vNew').click()"); d1.wait_for_timeout(200)
+    code = d1.evaluate("document.getElementById('vCode').textContent"); rc["code"] = bool(re.fullmatch("([A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}", code))
+    use(d2, "AAAA-BBBB-CCCC"); rc["wrong"] = [d2.evaluate("document.getElementById('vInfo').textContent")[:12], has(d2)[0]]
+    use(d2, code.lower()); d2.wait_for_function("localStorage.getItem('mb2_code')"); loaded(d2); rc["joined"] = has(d2); rc["pid"] = d1.evaluate("localStorage.mb2_pid") == d2.evaluate("localStorage.mb2_pid")
+    lose.append(1); d2.evaluate("()=>{const $=i=>document.getElementById(i);$('gar').click();while(!$('gBuy').textContent.includes('900'))$('gNext').click();$('gBuy').click()}"); d2.wait_for_timeout(200)
+    for _ in range(3): d2.evaluate(wake); d2.wait_for_timeout(80)
+    d1.evaluate(wake); rc["bought"] = [has(d1)[:2], has(d2)[:2]]
+    d3 = device(bank="70", code="ZZZZYYYYXXXX", dev="aaaaaaaaaa"); use(d3, code); rc["ask"] = [d3.evaluate("localStorage.mb2_code"), has(d3)[0]]
+    d3.evaluate("document.getElementById('vUse').click()"); d3.wait_for_function("localStorage.getItem('mb2_code')!=='ZZZZYYYYXXXX'"); loaded(d3); rc["switched"] = has(d3)[:2]
+    check("recovery code: one garage on every device, tickets never doubled", rc == {"code": True, "wrong": ["Code inconnu", "300"], "joined": ["2300", "0,1,4", "c6", "900", "Lina"], "pid": True,
+        "bought": [["1400", "0,1,3,4"]]*2, "ask": ["ZZZZYYYYXXXX", "70"], "switched": ["1400", "0,1,3,4"]}, rc)
+    for d in (d1, d2, d3): d.context.close()
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
