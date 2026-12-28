@@ -403,6 +403,32 @@ with sync_playwright() as p:
       window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body).p_name]); return new Response(fn.startsWith('top')?'[]':'null'); };
       end(); const o={first:vis(),silent:sent.filter(q=>q[0]==='submit_score').length}; $('oNick').value='Lina'; $('oSend').click(); await w(); await w(); o.sent=sent.find(q=>q[0]==='submit_score'); o.board=$('board').checkVisibility()&&$('bTab').children[1].getAttribute('aria-pressed'); $('bBack').click(); end(); o.again=vis(); return o; }""")
     check("scores: the end of a run asks for a name once, then shows everyone", op == {"first": True, "silent": 0, "sent": ["submit_score", "Lina"], "board": "true", "again": False}, op); d.context.close()
+    # two phones in one race, each 0.2 s behind the other: cars never go through each other, a hit never costs speed
+    duo = []
+    for i in (0, 1):
+        q = device(); duo.append(q)
+        q.evaluate("""async i=>{ __mb.manual(); const $=k=>document.getElementById(k), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[]; 
+          window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async m=>{window.last=m.payload.s||window.last}}; chs.push(h); return c; }})};
+          $('ami').click(); await w(300); $('sNick').value='p'+i; $('sNew').click(); await w(300);
+          window.get=x=>chs[chs.length-1].s({payload:{p:i?'0':'zzz',s:{n:'o',c:0,k:6,r:true,d:0,...x}}}); get({}); $('sReady').click(); await w(50); get({go:{id:'g1',seed:5}}); for(let k=0;k<600&&__mb.s.state!=='play';k++) __mb.update(1/60);
+          await w(500); const id=i?'g1':window.last.go.id; window.clock=Date.now(); Date.now=()=>window.clock; const raw=window.get; window.get=x=>raw({...x,s:id});
+          window.pos=()=>{ const s=__mb.s; return {d:s.traveled,x:s.x,y:s.y,v:s.speed,l:s.lane}; }; }""", i)
+    def duel(rounds, act):  # 6 frames at a time, positions cross with one round of delay
+        old = [q.evaluate("pos()") for q in duo]; out = []
+        for k in range(rounds):
+            new = [q.evaluate("""([o,mv,put,boost])=>{ get(o); if(put!=null) __mb.put(put); if(mv) __mb.move(mv); if(boost){ __mb.charge(); __mb.turbo(); } let low=1e9; for(let i=0;i<6;i++){ window.clock+=1000/60; for(const t of __mb.things) if(t.type!=='deco') t.done=true; const a=__mb.s.speed; __mb.update(1/60); low=Math.min(low,__mb.s.speed-a); } const G=__mb.ghosts[0]; return {...pos(),low,over:__mb.s.y<.8?Math.min(1.15-Math.abs(G[1]-__mb.s.x),1.42-Math.abs(G[0]-__mb.s.traveled)):-9,st:__mb.s.state}; }""", [old[1-i], *act(k, i, old)]) for i, q in enumerate(duo)]
+            old = new; out.append(new)
+        return out
+    none = lambda k, i, o: [0, None, False]
+    duel(30, none); duel(20, lambda k, i, o: [(-1 if i == 0 and o[0]["l"] > 0 else 1 if i == 1 and o[1]["l"] < 1 else 0), 300 if k == 0 else None, False])
+    side = duel(25, lambda k, i, o: [1 if k == 0 and i == 0 else 0, None, False])  # A turns into B's lane: B is pushed over
+    duel(15, none); same = duel(6, lambda k, i, o: [0, 420 if k == 0 and i else 414 if k == 0 else None, False]); duel(8, lambda k, i, o: [(1-o[i]["l"]), None, False])
+    tail = duel(25, lambda k, i, o: [0, (520 if i else 518) if k == 0 else None, k == 2])  # both use a turbo in one lane, A against B's bumper
+    duel(30, none); duel(1, lambda k, i, o: [0, 620 if i else 614, False]); ram = duel(30, lambda k, i, o: [0, None, k == 2 and i == 0])  # A comes from behind with a turbo: B is moved aside
+    over = max(q["over"] for part in (side, tail, ram) for r in part[3:] for q in r)  # as drawn on each screen
+    d2 = {"side": [q["l"] for q in side[-1]], "ram": [q["l"] for q in ram[-1]], "ahead": ram[0][1]["d"] > ram[0][0]["d"], "over": round(over, 2), "low": round(min(q["low"] for r in side+tail[:12] for q in r), 2)}
+    check("race: two phones, cars never go through each other, no speed lost", d2["side"] == [1, 2] and d2["ram"][0] == 1 and d2["ram"][1] != 1 and d2["ahead"] and d2["over"] < .5 and d2["low"] > -.5, d2)
+    for q in duo: q.context.close()
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.chs=chs; window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
@@ -418,7 +444,7 @@ with sync_playwright() as p:
       // collisions: pushed one lane, then off the road, then back; pushing the other; braking behind the other
       const near=(x,dz,n,f)=>{ for(let j=0;j<n;j++){ for(const t of __mb.things) if(t.type!=='deco') t.done=true; send({s:'g1',d:__mb.s.traveled+dz,v:__mb.s.speed,x:typeof x==='function'?x(j/n):x}); __mb.update(1/60); f&&f(); } };
       const c={}; near(-1.6,-1.6,200); while(__mb.s.lane!==1) __mb.move(1-__mb.s.lane); near(-1.6,-1.6,60); c.a=__mb.s.lane; near(k=>-1.6+1.6*k,-1.6,14); c.pushed=__mb.s.lane; near(0,-1.6,80); let far=0,top=0; near(k=>1.6*k,-1.6,14); near(1.6,-20,50,()=>{far=Math.max(far,__mb.s.x);top=Math.max(top,__mb.s.y)}); c.off=[far>3.2,top>=.45,__mb.s.state];
-      near(1.6,-20,120); c.back=[Math.abs(__mb.s.x-1.6)<.1,__mb.s.y===0]; near(0,-1.6,60); let v0=__mb.s.speed; __mb.move(-1); near(0,-1.6,14); c.push=[__mb.s.lane,__mb.s.speed<v0]; near(0,-20,90); near(0,3,75); v0=__mb.s.speed; near(0,-.8,12); c.rear=__mb.s.speed<v0*.9; near(0,20,60);
+      near(1.6,-20,120); c.back=[Math.abs(__mb.s.x-1.6)<.1,__mb.s.y===0]; near(0,-1.6,60); let v0=__mb.s.speed; __mb.move(-1); near(0,-1.6,14); c.push=[__mb.s.lane,__mb.s.speed>=v0]; near(0,-20,90); near(0,3,75); v0=__mb.s.speed; near(0,-.8,12); c.rear=__mb.s.speed>v0*.95; near(0,20,60);
       const y={}; near(0,40,60); y.calm=Object.values(__mb.race).slice(1,4).some(Boolean); near(0,8,40); y.draft=__mb.race.draft; near(-1.6,6,1); near(-1.6,-6,60); y.warn=[__mb.race.wl,__mb.race.wr]; near(0,20,60);
       const b0=__mb.s.boostT; y.empty=__mb.turbo(); __mb.charge(); y.turbo=[b0,__mb.turbo(),__mb.s.boostT>2,__mb.nitro]; __mb.draw(); y.hud=[$('map').hidden,$('spd').hidden,$('nitro').hidden,+$('spd').querySelector('b').textContent===Math.round(__mb.s.speed*8)];
       const sent=[], real=window.fetch; window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body)]); return fn==='submit_race'?new Response(null,{status:204}):new Response(JSON.stringify([{place:1,name:'me',wins:3,races:5,best:98765,me:true}])); };
