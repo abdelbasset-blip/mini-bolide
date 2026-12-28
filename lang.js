@@ -44,7 +44,7 @@ const DICT={
 "{n} est {d} m devant":["{n} أمامك بـ {d} م","{n} is {d} m ahead"],"{n} est {d} m derrière":["{n} خلفك بـ {d} م","{n} is {d} m behind"],"Tu es seul en course":["أنت وحدك في السباق","You are racing alone"],
 "Victoire !":["فزت!","You win!"],"Tu es {p}":["أنت في المركز {p}","You are {p}"],"(toi)":["(أنت)","(you)"],"Revanche":["سباق آخر","Rematch"],"Quitter le salon":["غادر الغرفة","Leave the room"],
 "DDoS bloqué":["تم صدّ هجوم DDoS","DDoS blocked"],"DDoS reçu !":["هجوم DDoS عليك!","DDoS hit!"],"de {n}":["من {n}","from {n}"],"DDoS envoyé":["أرسلت هجوم DDoS","DDoS sent"],"Tes adversaires ralentissent":["منافسوك يتباطؤون","Your rivals slow down"],
-"Turbo !":["سرعة قصوى!","Turbo!"],"15 tickets résolus":["حللت 15 تذكرة","15 tickets solved"],"Tu perds du temps":["خسرت بعض الوقت","You lose time"],
+"Turbo !":["سرعة قصوى!","Turbo!"],"Tu perds du temps":["خسرت بعض الوقت","You lose time"],
 // pause et fin
 "Pause":["توقف","Pause"],"Pause café":["استراحة قهوة","Coffee break"],"Reprendre":["تابع","Resume"],"Reprendre (la course continue !)":["تابع (السباق مستمر!)","Resume (the race goes on!)"],
 "Son : activé":["الصوت: مفعّل","Sound: on"],"Son : coupé":["الصوت: مغلق","Sound: off"],
@@ -56,7 +56,8 @@ const DICT={
 "Dernier disque !":["القرص الأخير!","Last disk!"],"Disque perdu":["خسرت قرصًا","Disk lost"],"Disques restants":["الأقراص المتبقية","Disks left"],
 // chocs et classement des courses
 "Courses":["السباقات","Races"],"Victoires contre des amis":["عدد مرات الفوز على الأصدقاء","Wins against friends"],"Aucune course pour le moment. Invite un ami !":["لا توجد سباقات بعد. ادعُ صديقًا!","No races yet. Invite a friend!"],
-"{n} courses · record {t} s":["السباقات {n} · أفضل وقت {t} ث","{n} races · best {t} s"],"Classement injoignable.":["تعذّر فتح الترتيب.","Can't reach the leaderboard."],
+"{n} courses":["السباقات {n}","{n} races"],"Longueur de la course":["طول السباق","Race length"],"Courte":["قصير","Short"],"Normale":["عادي","Normal"],"Longue":["طويل","Long"],
+"{w} pts":["{w} نقطة","{w} pts"],"Aspiration":["سحب الهواء","Slipstream"],"km/h":["كم/س","km/h"],"Course : {v} km/h · reprise {a}/5":["السباق: {v} كم/س · تسارع {a}/5","Race: {v} km/h · pickup {a}/5"],"Classement injoignable.":["تعذّر فتح الترتيب.","Can't reach the leaderboard."],
 "Choc !":["اصطدام!","Crash!"],"{n} t’a poussé":["{n} دفعك","{n} pushed you"],"Hors piste !":["خرجت عن الطريق!","Off the road!"],
 // mondes cachés
 "Forêt":["الغابة","Forest"],"Forêt de nuit !":["الغابة في الليل!","Forest at night!"],"Sortie de la forêt":["خرجت من الغابة","Out of the forest"],
