@@ -22,7 +22,7 @@ window.H = {
   boss(){ const seen=new Set(), out=[]; let n=0;
     while((!__mb.boss||__mb.boss.mini) && n++<9000) this.step();
     while(__mb.boss && !__mb.boss.out && n++<9000){ this.step(); const t=__mb.s.runT;
-      for(const b of __mb.things) if(b.kind==='bomb' && !seen.has(b)){ seen.add(b); out.push([t,b.x,b.d]); } }
+      for(const b of __mb.things) if((b.kind==='bomb'||b.kind==='drone') && !seen.has(b)){ seen.add(b); out.push([t,b.x,b.d]); } }
     return out; }
 };
 """
@@ -199,6 +199,16 @@ with sync_playwright() as p:
     check("mini-boss: arrives early on a clear road, beatable", 44 < w["at"] < 47 and w["win"] and w["tickets"] == 5 and w["last"]-w["at"] < 16 and w["rows"] == 0 and w["season"] > 140, w)
     check("mini-boss: leaves by itself and steals nothing", l["win"] is False and l["tickets"] == 0 and l["last"]-l["at"] < 17 and l["season"] > 140, l)
 
+    # virus wave: once per season, only viruses, one lane always free and never two lanes away, reward only without a crash
+    wv = pg.evaluate("""()=>{ const go=(bad,sea=1)=>{ H.start(sea); let i=0,w=null; const o={n:0,w:0,seen:0,last:0}, v=new Map(); let was=false,b0=0;
+      while(__mb.s.season===sea&&!__mb.portal&&i++<14000){ const x=__mb.wave; if(x&&!was){ o.w++; b0=__mb.s.tickets; } if(x&&x.on){ w=x; for(const t of __mb.things) if(t.on&&t.d>=x.a&&t.d<x.b){ const k=t.d.toFixed(2); if(!v.has(k)) v.set(k,new Set()); v.get(k).add(t.l); }
+          o.other=(o.other||0)+__mb.things.filter(t=>t.type==='block'&&!t.on&&t.d>x.a&&t.d<x.b).length; if(bad&&!x.hit&&__mb.s.traveled>x.a){ const t=__mb.things.find(t=>t.on&&t.d>__mb.s.traveled&&t.d-__mb.s.traveled<30); if(t){ t.done=false; while(__mb.s.lane!==t.l) __mb.move(Math.sign(t.l-__mb.s.lane)); __mb.give(3); __mb.update(1/60); continue; } } o.b=__mb.boss?1:0; }
+        if(was&&!x) o.gain=__mb.s.tickets-o.last; o.last=__mb.s.tickets; was=!!x; H.step(); }
+      const r=[...v.entries()].sort((a,b)=>a[0]-b[0]).map(e=>[...e[1]]); o.rows=r.length; o.max=Math.max(...r.map(e=>e.length)); o.hit=w&&w.hit; delete o.last; return o; }; return [go(false),go(true),go(false,0)]; }""")
+    check("virus wave: once a season, only viruses, a free lane, reward without a crash", all(q["w"] == 1 and q["rows"] >= 7 and q["max"] <= 2 and not q["other"] and not q["b"] for q in wv) and not wv[0]["hit"] and wv[0]["gain"] >= 10 and wv[1]["hit"] and wv[1]["gain"] < 10, wv)
+    # winter: the ransomware comes sooner, then the satellite and its drones end the year
+    st = pg.evaluate("""()=>{ H.start(2); H.until(62); __mb.time(__mb.s.T+__mb.timeLeft()-12); let i=0; while((__mb.s.season!==3||__mb.portal)&&i++<3000) H.step(); __mb.time(__mb.s.T+__mb.timeLeft()-66); i=0; const o=[]; let b=null,k=new Set(); while(!__mb.portal&&i++<9000){ const y=__mb.boss&&__mb.things.filter(t=>t.type==='key'&&!t.done&&t.d>__mb.s.traveled).sort((a,b)=>a.d-b.d)[0]; if(y) __mb.move(Math.sign([-1,0,1].find(q=>Math.sign(Math.round(y.x))===q)+1-__mb.s.lane)); H.collect(); const c=__mb.boss; if(c&&!c.mini&&c!==b){ b=c; o.push([c.name,Math.round(__mb.timeLeft()),0]); } if(c&&!c.mini) for(const t of __mb.things) if(t.kind==='bomb'||t.kind==='drone') k.add(o.length+t.kind); if(b&&b.win) o[o.length-1][2]=1; } return [o,[...k].sort()]; }""")
+    check("winter: the ransomware, then the satellite with its drones, both beatable", [q[0] for q in st[0]] == ["Ransomware", "MégaSat"] and 55 < st[0][0][1] <= 62 and st[0][1][1] <= 32 and st[0][0][2] and st[0][1][2] and st[1] == ["1bomb", "2drone"], st)
     # turbo: charged by tickets, used when wanted, breaks obstacles, blocked in front of a boss
     tb = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), o={}; H.start(0); o.early=__mb.turbo(); let i=0; while(__mb.nitro<50&&i++<4000){ const k=__mb.things.find(t=>t.type==='ticket'&&!t.done&&t.d>__mb.s.traveled+1); if(k){ const l=Math.round(k.x/1.6)+1; if(l!==__mb.s.lane) __mb.move(Math.sign(l-__mb.s.lane)); if(k.y>1&&k.d-__mb.s.traveled<5) __mb.jump(); } H.collect(); }
       __mb.draw(); o.at=Math.round(__mb.s.runT); o.on=$('nitro').className; const q=$('nitro').getBoundingClientRect(), tap=(x,y)=>{ for(const e of ['pointerdown','pointerup']) $('c').dispatchEvent(new PointerEvent(e,{clientX:x,clientY:y,pointerId:1})); };
@@ -254,7 +264,7 @@ with sync_playwright() as p:
       const T=[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE'].includes(e.tagName)&&!e.closest('#langSel')).flatMap(e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data.trim())).filter(t=>/[a-zà-ÿ]{3}/i.test(t.replace(/VLAN|DDoS/g,'')));
       document.getElementById('pauseB').click(); document.getElementById('quit').click();
       return {dir:document.documentElement.dir, wide:document.documentElement.scrollWidth<=innerWidth, latin:T}; }""")
-    check("Arabic phone: Arabic, right to left, nothing left in French", ar == {"dir": "rtl", "wide": True, "latin": ["Mini Bolide"]}, ar)
+    check("Arabic phone: Arabic, right to left, nothing left in French", ar == {"dir": "rtl", "wide": True, "latin": ["Mini Bolide", "Mini Bolide"]}, ar)
     day = pa.evaluate("new Date().toISOString().slice(0,10)"); link = []
     for q in (f"?d=4200&j={day}", "?d=4200&j=2020-01-01", "?d=<b>1&j=x"):
         pa.goto("http://game.test/"+q); pa.wait_for_function(ready)
@@ -329,7 +339,7 @@ with sync_playwright() as p:
       H.start(0); wait(); const q0=__mb.tun; let t0=__mb.s.T, seen=false; o.sign=Math.round((q0.d-__mb.s.traveled)/__mb.s.speed); while(__mb.tun){ H.step(); seen=seen||!!(__mb.tun&&__mb.tun.in); } o.ignored=!seen&&__mb.s.T>t0&&__mb.outside;
       const trip=w=>{ __mb.world(w); H.start(3); wait(); const at=__mb.s.runT, q=go(); H.step(); const a={...__mb.s}, hid=!__mb.outside; let n=new Set(), i=0, T=a.T, b; while(__mb.tun&&i++<3000){ for(const t of __mb.things) if(t.type==='block'||t.type==='gap') n.add(t); T=__mb.s.T; b={...__mb.s}; H.step(); if(i%300===0) __mb.draw(); }
         const c={...__mb.s}; __mb.draw(); return {at:Math.round(at), hid, sec:Math.round(c.runT-a.runT), waits:T===a.T, obstacles:n.size, pay:[c.score-b.score>=150, c.tickets-b.tickets>=10], road:__mb.outside, near:__mb.things.filter(t=>t.type!=='deco'&&t.type!=='ticket'&&t.d<c.traveled+25).length}; };
-      o.trip=trip(0); o.sea=trip(1); o.egypt=trip(2); o.forest=trip(3); const g=mem(); trip(0); trip(1); trip(2); trip(3); o.leak=mem()-g; let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3; __mb.world(-1); const ws=new Set(); for(let i=0;i<9;i++){ H.start(3); wait(); ws.add(__mb.tun.w); } o.worlds=ws.size;
+      o.trip=trip(0); o.sea=trip(1); o.egypt=trip(2); o.forest=trip(3); const grow=()=>{ const g=mem(); for(const w of [0,1,2,3]) trip(w); return mem()-g; }; o.leak=Math.min(grow(),grow()); /* a shape seen for the first time counts once, a leak every time */ let i=0; while(!(__mb.boss&&!__mb.boss.mini)&&i++<4000) H.step(); o.boss=!!__mb.boss&&__mb.s.season===3; __mb.world(-1); const ws=new Set(); for(let i=0;i<9;i++){ H.start(3); wait(); ws.add(__mb.tun.w); } o.worlds=ws.size;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); $('pauseB').click(); $('quit').click(); o.quit=__mb.outside&&!__mb.tun;
       H.start(3); wait(); go(); for(let i=0;i<120;i++) H.step(); __mb.give(1); __mb.bank(500); for(const t of __mb.things) t.done=true; i=0; while(__mb.s.state!=='over'&&i++<900){ if(i%120===1) __mb.fn.addWall(__mb.s.traveled+4,[0,1,2]); __mb.update(1/60); } o.over=[__mb.s.state,!!__mb.tun&&__mb.tun.in]; $('menuB').click(); o.menu=__mb.outside; return o; }""")
     ok = lambda k: k["hid"] and 20 <= k["sec"] <= 30 and k["waits"] and k["obstacles"] > 12 and k["pay"] == [True, True] and k["road"] and k["near"] == 0
@@ -383,6 +393,16 @@ with sync_playwright() as p:
       o.cars=[0,1,2,3,4].map(()=>{ $('gNext').click(); let v=0; __mb.scene.traverseVisible(q=>{ if(q.material&&q.material.emissive&&q.material.emissive.getHex()===0x35ff7a) v++; }); return v>0; }); $('drSel').children[3].click(); $('gBack').click(); o.kept=__mb.driver; o.fits=document.documentElement.scrollWidth<=innerWidth; return o; }""")
     d.reload(); d.wait_for_function(ready); dv["reload"] = d.evaluate("__mb.driver"); d.context.close()
     check("drivers: tried, bought once, seen in every car, kept", dv == {"rows": ["100", "010", "001"], "dear": [3, True], "price": "800", "own": ["d2", "2", "200"], "cars": [True]*5, "kept": 2, "fits": True, "reload": 2}, dv)
+    # slow phones: a lighter drawing level is found while loading, kept, and lowered during a run without a stop
+    d = device(qual="auto", lvl="1"); lo = {"bar": d.evaluate("(()=>{const l=document.getElementById('load');return l.classList.contains('off')||l.hidden})()"), "soft": d.evaluate("""()=>{ __mb.startRun(); const q=[]; __mb.draw(); const a=__mb.progs; for(const l of [2,3,4]){ __mb.softLvl(l); __mb.update(1/60); __mb.draw(); q.push(__mb.pxr); } return [__mb.progs-a,q,localStorage.getItem('mb2_lvl')]; }""")}
+    d.reload(); d.wait_for_function(ready); lo["kept"] = d.evaluate("[__mb.lvl,__mb.pxr]")
+    lo["found"] = d.evaluate("""async()=>{ __mb.manual(); const out=[], real=window.requestAnimationFrame; for(const [from,ms] of [['1',16],['1',40],['1',90]]){ __mb.softLvl(+from); localStorage.removeItem('mb2_lvl'); let t=0; window.requestAnimationFrame=f=>setTimeout(()=>f(t+=ms),0); await __mb.tryLvl(); out.push(+localStorage.getItem('mb2_lvl')); } window.requestAnimationFrame=real; return out; }""")
+    check("slow phones: loading screen, level found and kept, no new shaders during a run", lo == {"bar": True, "soft": [0, [1, 1, .75], "4"], "kept": [4, .75], "found": [1, 4, 4]}, lo)
+    # scores of every player: the end of a run asks for a name once
+    op = d.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=()=>new Promise(r=>setTimeout(r,80)), sent=[], vis=()=>$('oPub').checkVisibility(), end=()=>{ __mb.startRun(); for(let i=0;i<200;i++) __mb.update(1/60); __mb.give(1); let i=0; while(__mb.s.state!=='over'&&i++<3000){ if(i%60===1) __mb.fn.addWall(__mb.s.traveled+3,[0,1,2]); __mb.update(1/60); } };
+      window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body).p_name]); return new Response(fn.startsWith('top')?'[]':'null'); };
+      end(); const o={first:vis(),silent:sent.filter(q=>q[0]==='submit_score').length}; $('oNick').value='Lina'; $('oSend').click(); await w(); await w(); o.sent=sent.find(q=>q[0]==='submit_score'); o.board=$('board').checkVisibility()&&$('bTab').children[1].getAttribute('aria-pressed'); $('bBack').click(); end(); o.again=vis(); return o; }""")
+    check("scores: the end of a run asks for a name once, then shows everyone", op == {"first": True, "silent": 0, "sent": ["submit_score", "Lina"], "board": "true", "again": False}, op); d.context.close()
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.chs=chs; window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
