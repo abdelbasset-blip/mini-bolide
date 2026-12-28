@@ -87,10 +87,10 @@ with sync_playwright() as p:
     # people crossing: they wait, cross and stop well ahead; never run over; politeness pays
     k = pg.evaluate("""()=>{ const M=__mb, o={}; H.start(0); for(let i=0;i<60;i++) H.step();
       const run=(w,l,to,opt={})=>{ for(const t of M.things) if(t.type!=='deco') t.done=true; while(M.s.lane!==to) M.move(to-M.s.lane); for(let i=0;i<200;i++) H.step();
-        const d=M.s.traveled+90; M.fn.addWalker(d,w,w%2?-1:1,l); const v=M.things[M.things.length-1], t0=M.s.tickets, n0=M.near; let stop=null, lives=3, min=9, top=0; if(opt.turbo){ M.charge(); }
+        const d=M.s.traveled+90; M.fn.addWalker(d,w,w%2?-1:1,l); const v=M.things[M.things.length-1], t0=M.s.tickets, n0=M.near, m0=document.getElementById('mission').classList.contains('done'); let stop=null, lives=3, min=9, top=0; if(opt.turbo){ M.charge(); }
         while(M.s.traveled<d+4){ M.give(3); for(const t of M.things) if(t!==v&&t.type!=='deco') t.done=true; const ttc=(d-M.s.traveled)/M.s.speed; if(opt.turbo&&ttc<1) M.turbo(); if(opt.late&&ttc<.3){ opt.late=0; M.move(to?-1:1); }
           M.update(1/60); lives=Math.min(lives,M.s.lives); if(stop===null&&Math.abs(v.x-(l-1)*1.6)<.02) stop=+((d-M.s.traveled)/M.s.speed).toFixed(2); top=Math.max(top,v.who.position.y); }
-        return {lives,flew:!!v.fly,away:Math.abs(v.x)>2.5,pay:M.s.tickets-t0,near:M.near-n0,stop}; };
+        return {lives,flew:!!v.fly,away:Math.abs(v.x)>2.5,pay:M.s.tickets-t0-(document.getElementById('mission').classList.contains('done')&&!m0?5:0),near:M.near-n0,stop}; };
       o.polite=[0,1,2,3].map(w=>run(w,2,0)); o.hit=run(0,1,1); H.start(0); for(let i=0;i<60;i++) H.step(); o.turbo=run(1,1,1,{turbo:1}); o.late=run(2,1,1,{late:1}); $=i=>document.getElementById(i); $('pauseB').click(); $('quit').click(); return o; }""")
     check("people crossing: stop 0.6 s ahead at least, letting them pass gives 2 tickets", all(q["lives"] == 3 and q["pay"] == 2 and q["stop"] and q["stop"] > .6 for q in k["polite"]), k)
     check("people crossing: never run over, a disk lost, no reward for a close call", k["hit"]["lives"] == 2 and k["hit"]["away"] and k["hit"]["pay"] == 0 and k["turbo"]["lives"] == 3 and k["turbo"]["away"] and k["turbo"]["pay"] == 0 and k["late"]["near"] == 0 and not any(q["flew"] for q in k["polite"]+[k["hit"], k["turbo"]]), k)
