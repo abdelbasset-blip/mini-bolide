@@ -130,7 +130,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #bList li:nth-child(odd),.plist li:nth-child(odd){background:#f6e8c9}#bList li.me,.plist li.me{background:#cfe0ff}
 #bList b,.plist b{font:400 18px 'Lilita One',Lalezar,sans-serif;font-variant-numeric:tabular-nums}#bList small{color:#6d5032;font-size:13px}
 #sIn[hidden],#sOut[hidden],#mission[hidden]{display:none!important}
-.join{display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:center}.join .btn{margin:0}#sCode{text-transform:uppercase;text-align:center;letter-spacing:.15em}
+.join{display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:center}.join .btn{margin:0}#vHas[hidden],#vNew[hidden]{display:none}.join.v{grid-template-columns:1.7fr 1fr}#vIn{direction:ltr;text-transform:uppercase;text-align:center;font-size:15px;padding:0 4px}.code.vc{font-size:clamp(20px,6.4vw,26px);letter-spacing:.04em;margin-left:0;white-space:nowrap;user-select:text;-webkit-user-select:text}#vInfo{min-height:1.4em}#sCode{text-transform:uppercase;text-align:center;letter-spacing:.15em}
 .code{font:400 54px/1.1 'Lilita One',Lalezar,sans-serif;letter-spacing:.14em;margin:8px 0 0 .14em;color:#a8327a}
 #sOpen{display:grid;gap:6px;margin-top:10px}#sOpen button{min-height:44px;border:0;border-radius:12px;background:#f1e4c8;font-weight:800;font-size:15px}
 #nick,.inp{width:100%;min-height:46px;border:2px solid #d9c59c;border-radius:12px;padding:0 12px;font:800 16px Nunito,Cairo,sans-serif;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
@@ -170,7 +170,17 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   <div class="lab" id="l1">Saison de départ</div>
   <div class="seg" id="seaSel" role="group" aria-labelledby="l1"><button aria-pressed="true">Printemps</button><button aria-pressed="false">Été</button><button aria-pressed="false">Automne</button><button aria-pressed="false">Hiver</button></div>
   <div class="keys"><span>Glisser ← →</span><span>changer de voie</span><span>Glisser ↑ ou toucher</span><span>sauter</span><span>Glisser ↓</span><span>retomber vite</span><span>Clavier</span><span>flèches, Espace, T = turbo, P = pause</span><span>Toucher l’éclair</span><span>turbo</span></div>
-  <button class="btn" id="optX">Menu</button>
+  <button class="btn alt" id="savB">Code de récupération</button><button class="btn" id="optX">Menu</button>
+</div></div>
+<div class="screen off" id="sav"><div class="card">
+  <h2 style="color:var(--blue)">Code de récupération</h2>
+  <p>Garde ce code. Il te rend tes voitures, tes couleurs, tes tickets et ton record sur un autre téléphone.</p>
+  <button class="btn" id="vNew">Créer mon code</button>
+  <div id="vHas" hidden><div class="code vc" id="vCode"></div><p>Ne le donne à personne : il ouvre ton garage.</p><button class="btn" id="vCopy">Copier le code</button></div>
+  <label class="lab" for="vIn" style="display:block">Tu as déjà un code ?</label>
+  <div class="join v"><input class="inp" id="vIn" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"><button class="btn alt" id="vUse">Utiliser</button></div>
+  <p id="vInfo" role="status"></p>
+  <button class="btn alt" id="vX">Retour</button>
 </div></div>
 <div class="screen off low" id="garage"><div class="card">
   <div class="gh"><button class="nav" id="gPrev" aria-label="Voiture précédente">‹</button><div><h2 id="gName"></h2><p id="gPerk"></p><p id="gRace"></p></div><button class="nav" id="gNext" aria-label="Voiture suivante">›</button></div>
@@ -819,7 +829,7 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
 // une autre fenêtre du jeu a pu acheter ou gagner : on relit toujours avant de modifier, sinon ses achats seraient effacés
 function sync(){bank=+store.get('bank',bank)||0;for(const c of store.get('cars','0').split(','))owned.add(+c);for(const k of store.get('skins','').split(','))skins.add(k);}
 const homeTxt=()=>{$('mBest').textContent=best;$('mBank').textContent=bank;};
-const hud=$('hud'),toast=$('toast'),scr=['start','pause','over','garage','board','salon','res','opt'];
+const hud=$('hud'),toast=$('toast'),scr=['start','pause','over','garage','board','salon','res','opt','sav'];
 let toastT=0;
 function show(id){if(id==='start')homeTxt();for(const s of scr)$(s).classList.toggle('off',s!==id);hud.classList.toggle('on',!id||id==='pause');}
 function say(a,b='',t=2.2){toast.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;toast.append(s);}toast.classList.add('on');toastT=t;}
@@ -873,7 +883,7 @@ function knock(th){th.done=true;th.fly=[rnd(-5,5)+(th.x-cp.x)*4,rnd(6,9),-speed*
 // tickets gagnés -> banque, et record (solo seulement) ; peut être appelée plusieurs fois par partie
 function saveRun(){const s=score();if(daily){const q=dayBest();if(s>(q&&q.day===daily.day?q.score:0)){newRec=true;store.set('daily',JSON.stringify({day:daily.day,score:s,season,up:Math.floor(runT)}));sendScore().catch(()=>{});}}
  else if(!multi&&s>best){newRec=true;best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore().catch(()=>{});}
- sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);}
+ sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);syncG();}
 function gameOver(){state='over';saveRun();const s=score();
  $('why').textContent=NAMES[why];$('oSea').textContent=tr(T>=YEAR?'Arrivé en {s}, année {y}':'Arrivé en {s}',{s:SEASONS[season].name.toLowerCase(),y:Math.floor(T/YEAR)+1});$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=daily?newRec?tr('Ton meilleur score du jour !'):tr('Ton meilleur du jour : {b}',{b:(dayBest()||{}).score||0}):newRec?tr('Nouveau record !'):tr('Record : {b}',{b:best});
  $('oDay').hidden=!daily;$('restore').hidden=!!daily; // pas de reprise payante dans le défi : même règle pour tous
@@ -959,10 +969,10 @@ cv.addEventListener('pointermove',e=>{if(!dn||mv||e.pointerId!==id)return;const 
 cv.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;if(dn&&!mv){const q=$('nitro').getBoundingClientRect();if(!(sx>q.left-8&&sx<q.right+8&&sy>q.top-8&&sy<q.bottom+8&&turbo())&&performance.now()-st<260)jump();}dn=false;});cv.addEventListener('pointercancel',e=>{if(e.pointerId===id)dn=false;});}
 const muteTxt=()=>$('mute').textContent=$('mute2').textContent=tr(muted?'Son : coupé':'Son : activé');muteTxt();
 $('play').onclick=startRun;$('day').onclick=startDaily;$('again').onclick=()=>daily?startDaily():startRun();$('restore').onclick=restore;$('share').onclick=share;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
-$('optB').onclick=()=>show('opt');$('optX').onclick=()=>show('start');
+$('optB').onclick=()=>show('opt');$('optX').onclick=()=>show('start');$('savB').onclick=()=>{show('sav');savTxt();};$('vX').onclick=()=>show('opt');
 $('mute').onclick=$('mute2').onclick=()=>{muted=!muted;store.set('mute',muted?'1':'0');if(AC)mast.gain.value=muted?0:.5;muteTxt();};
 addEventListener('storage',()=>{sync();homeTxt();if(state==='garage')gShow();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;setPause(true);if(state==='pause'||state==='crash')saveRun();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncG();return;}setPause(true);if(state==='pause'||state==='crash')saveRun();});
 const num=(v,a,b)=>{v=+v;return Number.isFinite(v)?Math.max(a,Math.min(b,v)):a;};
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
 [...$('seaSel').children].forEach((b,i)=>b.onclick=()=>{startSea=i;press($('seaSel'),i);resetWorld(i);});
@@ -986,7 +996,7 @@ function gShow(){const c=CARS[selCar],own=owned.has(selCar);setCar(selCar);$('gN
 $('gar').onclick=()=>{sync();resetWorld(startSea);state='garage';speed=0;show('garage');gShow();};
 $('gPrev').onclick=()=>{want={};wear();selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{want={};wear();selCar=(selCar+1)%CARS.length;gShow();};
 $('gBuy').onclick=()=>{audio();sync();const w=wants(),own=owned.has(selCar),c=wantCost()+(own?0:CARS[selCar].price);if(own&&!w.length){startRun();return;}if(bank<c){gShow();return;}
- bank-=c;want={};if(!own){owned.add(selCar);store.set('cars',[...owned].join(','));}for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}if(w.length)store.set('skins',[...skins].filter(Boolean).join(','));store.set('bank',bank);chime();wear();gShow();};
+ bank-=c;want={};if(!own){owned.add(selCar);store.set('cars',[...owned].join(','));}for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}if(w.length)store.set('skins',[...skins].filter(Boolean).join(','));store.set('bank',bank);chime();wear();gShow();syncG();};
 $('gBack').onclick=()=>{want={};wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
 // classement partagé : deux fonctions SQL (supabase/migrations), la table elle-même est fermée
 // pid = identifiant secret du joueur, gardé dans ce navigateur
@@ -1001,7 +1011,34 @@ async function sendScore(){const name=store.get('nick','');if(!name||store.get('
 // record fait hors ligne : envoyé quand la connexion revient
 // arrivée d'une course entre amis : gardée jusqu'à ce que le serveur réponde ; refusée (400), elle est oubliée
 async function sendRace(){const q=store.get('race','');if(!q)return;try{await rpc('submit_race',JSON.parse(q));}catch(e){if(e.message!=='400')return;}if(store.get('race','')===q)store.set('race','');}
-const retry=()=>{if(store.get('todo','0')==='1')sendScore().catch(()=>{});sendRace();};addEventListener('online',retry);retry();
+const retry=()=>{if(store.get('todo','0')==='1')sendScore().catch(()=>{});sendRace();syncG();};addEventListener('online',retry);
+/* code de récupération : le garage est gardé sur le serveur, partagé par les appareils qui ont le code.
+   oth = tickets venus des autres appareils ; bank - oth = part de celui-ci, renvoyée entière à chaque fois : un envoi répété ne change rien */
+const mkKey=(n,A)=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>A[x%A.length]).join(''),newDev=()=>mkKey(10,'abcdefghijkmnpqrstuvwxyz23456789');
+const showCode=c=>c.replace(/(.{4})(?=.)/g,'$1-');let gBusy=false,gAgain=false,vSure='';
+const part=()=>bank-(+store.get('oth',0)||0);
+const pack=(code,dev,isNew)=>({p_code:code,p_new:isNew,p_dev:dev,p_net:part(),p_cars:[...owned].filter(Number.isInteger),p_skins:[...skins].filter(k=>/^[ct]\d{1,2}$/.test(k)),p_best:best,p_info:store.get('bestInfo',''),p_name:store.get('nick','')});
+function takeG(q,net){sync();const o=(+q.bank||0)-net;bank=Math.max(0,part()+o);store.set('oth',o);store.set('bank',bank);
+ for(const c of q.cars||[])if(CARS[c])owned.add(c);for(const k of q.skins||[])skins.add(k);store.set('cars',[...owned].join(','));store.set('skins',[...skins].filter(Boolean).join(','));
+ if(q.best>best){best=q.best;store.set('best',best);store.set('bestInfo',q.info||'{}');}if(state==='menu')homeTxt();else if(state==='garage')gShow();}
+async function syncG(){const code=store.get('code','');if(!code)return;if(gBusy){gAgain=true;return;}gBusy=true;try{sync();const b=pack(code,store.get('dev',''),false),q=await rpc('sync_garage',b);if(q&&store.get('code','')===code)takeG(q,b.p_net);}catch(e){}gBusy=false;if(gAgain){gAgain=false;syncG();}}
+function savTxt(m=''){const c=store.get('code','');$('vNew').hidden=!!c;$('vHas').hidden=!c;$('vCode').textContent=showCode(c);$('vInfo').textContent=m;vSure='';}
+$('vNew').onclick=async()=>{const b=$('vNew');b.disabled=true;savTxt(tr('Connexion…'));const code=mkKey(12,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'),dev=newDev();sync();store.set('oth',0);const a=pack(code,dev,true);
+ try{const q=await rpc('sync_garage',a);if(!q)throw 0;store.set('dev',dev);store.set('code',code);takeG(q,a.p_net);savTxt();}catch(e){savTxt(tr('Connexion impossible. Vérifie Internet, puis réessaie.'));}b.disabled=false;};
+$('vCopy').onclick=async()=>{const b=$('vCopy');try{await navigator.clipboard.writeText(showCode(store.get('code','')));b.textContent=tr('Code copié');setTimeout(()=>b.textContent=tr('Copier le code'),1800);}catch(e){$('vInfo').textContent=tr('Copie impossible. Note le code sur un papier.');}};
+$('vUse').onclick=async()=>{const code=$('vIn').value.toUpperCase().replace(/[^A-Z0-9]/g,''),old=store.get('code',''),I=$('vInfo'),b=$('vUse');
+ if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)){I.textContent=tr('Le code contient 12 caractères.');return;}if(code===old){I.textContent=tr('Ce code est déjà sur cet appareil.');return;}
+ // déjà lié à un autre code : on change de garage au lieu de mélanger, donc on prévient d'abord
+ if(old&&vSure!==code){vSure=code;I.textContent=tr('Cet appareil va changer de garage. Note d’abord ton code actuel, puis touche encore « Utiliser ».');return;}
+ b.disabled=true;I.textContent=tr('Connexion…');const dev=newDev();sync();let a=pack(code,dev,false);
+ try{if(old){await rpc('sync_garage',pack(old,store.get('dev',''),false));a={...a,p_net:0,p_cars:[0],p_skins:[],p_best:0,p_info:'',p_name:''};}
+  const q=await rpc('sync_garage',a);if(!q){I.textContent=tr('Code inconnu. Vérifie les caractères.');b.disabled=false;return;}
+  if(old){owned.clear();owned.add(0);skins.clear();bank=best=0;store.set('cars','0');store.set('skins','');store.set('bank',0);store.set('best',0);store.set('bestInfo','{}');store.set('nick','');}
+  store.set('oth',0);store.set('dev',dev);store.set('code',code);takeG(q,a.p_net);
+  // même joueur dans le classement que sur l'autre appareil
+  if(/^[0-9a-f-]{36}$/.test(q.pid))store.set('pid',q.pid);if(q.name&&!store.get('nick',''))store.set('nick',q.name);store.set('todo','1');location.reload();
+ }catch(e){I.textContent=tr('Connexion impossible. Vérifie Internet, puis réessaie.');b.disabled=false;}};
+retry();
 let bTab=0,bReq=0; // 0 défi du jour, 1 général, 2 courses entre amis
 async function board(){const L=$('bList'),I=$('bInfo'),day=bTab===0,race=bTab===2,req=++bReq,q=dayBest();press($('bTab'),bTab);$('bSend').hidden=race;L.textContent='';I.textContent=tr('Chargement…');$('nick').value=store.get('nick','');
  try{const d=await(race?rpc('top_races',{}):day?rpc('top_daily',{p_day:today()}):rpc('top_scores',{}));if(req!==bReq)return;
@@ -1043,7 +1080,7 @@ function startRace(go){salon.ready=false;salon.race=go.id;salon.pts=salon.w;salo
 const PTS=[10,7,5,4,3,2,1,1];
 function points(){const f=salon.fin,mine=f.get('');let w=salon.pts;if(mine&&salon.seen.size)w+=PTS[Math.min(7,[...f.values()].filter(q=>q<mine).length)];if(w!==salon.w){salon.w=w;salon.room.presence({w}).catch(()=>{});}}
 const ptsOf=p=>Math.round(num(p.presence.w,0,99999));
-function finishRace(){if(multi.done)return;multi.done=runT;salon.fin.set('',runT);points();state='over';store.set('race',JSON.stringify({p_name:store.get('nick','')||tr('Joueur'),p_race:salon.race,p_ms:Math.round(runT*1000),p_len:RACE}));sendRace();salon.room.presence({d:RACE,f:runT,v:0}).catch(()=>{});sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);chime();buzz(100);show('res');results();}
+function finishRace(){if(multi.done)return;multi.done=runT;salon.fin.set('',runT);points();state='over';store.set('race',JSON.stringify({p_name:store.get('nick','')||tr('Joueur'),p_race:salon.race,p_ms:Math.round(runT*1000),p_len:RACE}));sendRace();salon.room.presence({d:RACE,f:runT,v:0}).catch(()=>{});sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);syncG();chime();buzz(100);show('res');results();}
 const ranking=()=>players().filter(p=>p.presence.s===(salon&&salon.race)).map(p=>({p,me:p.sameTab,n:pname(p.presence),f:p.sameTab?multi?multi.done:0:num(p.presence.f,0,3600),d:p.sameTab?traveled:num(p.presence.d,0,RACE)})).sort((a,b)=>(a.f||1e9)-(b.f||1e9)||b.d-a.d);
 function rows(L,items){L.textContent='';for(const q of items){const li=document.createElement('li');for(const [tag,tx] of [['span',q[0]],['span',q[1]],['b',q[2]]]){const e=document.createElement(tag);e.textContent=tx;li.append(e);}if(q[3])li.className='me';L.append(li);}}
 function results(){const k=ranking(),i=k.findIndex(q=>q.me);$('rTitle').textContent=i===0?tr('Victoire !'):tr('Tu es {p}',{p:ord(Math.max(0,i))});rows($('rList'),k.map((q,j)=>[j+1,q.n+(q.me?' '+tr('(toi)'):'')+' · '+tr('{w} pts',{w:ptsOf(q.p)}),q.f?tr('{t} s',{t:q.f.toFixed(1)}):tr('{d} m',{d:Math.floor(q.d)}),q.me]));}

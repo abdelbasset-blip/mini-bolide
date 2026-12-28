@@ -59,6 +59,12 @@ const DICT={
 "{n} courses":["السباقات {n}","{n} races"],"Longueur de la course":["طول السباق","Race length"],"Courte":["قصير","Short"],"Normale":["عادي","Normal"],"Longue":["طويل","Long"],
 "{w} pts":["{w} نقطة","{w} pts"],"Aspiration":["سحب الهواء","Slipstream"],"km/h":["كم/س","km/h"],"Course : {v} km/h · reprise {a}/5":["السباق: {v} كم/⁠س · تسارع {a}/5","Race: {v} km/h · pickup {a}/5"],"Classement injoignable.":["تعذّر فتح الترتيب.","Can't reach the leaderboard."],
 "Choc !":["اصطدام!","Crash!"],"{n} t’a poussé":["{n} دفعك","{n} pushed you"],"Hors piste !":["خرجت عن الطريق!","Off the road!"],
+// code de récupération
+"Code de récupération":["رمز الاسترجاع","Recovery code"],"Garde ce code. Il te rend tes voitures, tes couleurs, tes tickets et ton record sur un autre téléphone.":["احفظ هذا الرمز. يعيد لك سياراتك وألوانك وتذاكرك وأفضل نتيجة على هاتف آخر.","Keep this code. It brings back your cars, colours, tickets and best score on another phone."],
+"Créer mon code":["أنشئ رمزي","Create my code"],"Ne le donne à personne : il ouvre ton garage.":["لا تعطه لأحد: إنه يفتح مرآبك.","Don't give it to anyone: it opens your garage."],"Copier le code":["انسخ الرمز","Copy the code"],"Code copié":["تم نسخ الرمز","Code copied"],
+"Tu as déjà un code ?":["هل لديك رمز؟","Already have a code?"],"Utiliser":["استعمل","Use"],"Retour":["رجوع","Back"],"Le code contient 12 caractères.":["الرمز من 12 حرفًا أو رقمًا.","The code has 12 characters."],"Ce code est déjà sur cet appareil.":["هذا الرمز موجود على هذا الجهاز.","This code is already on this device."],
+"Cet appareil va changer de garage. Note d’abord ton code actuel, puis touche encore « Utiliser ».":["سيتغير المرآب على هذا الجهاز. احفظ رمزك الحالي أولًا، ثم المس «استعمل» مرة أخرى.","This device will switch garage. Save your current code first, then tap “Use” again."],
+"Code inconnu. Vérifie les caractères.":["الرمز غير معروف. تأكد من الحروف.","Unknown code. Check the characters."],"Copie impossible. Note le code sur un papier.":["تعذّر النسخ. اكتب الرمز على ورقة.","Can't copy. Write the code down."],
 // mondes cachés
 "Forêt":["الغابة","Forest"],"Forêt de nuit !":["الغابة في الليل!","Forest at night!"],"Sortie de la forêt":["خرجت من الغابة","Out of the forest"],
 "Égypte":["مصر","Egypt"],"Désert d’Égypte !":["صحراء مصر!","Desert of Egypt!"],"Sortie du désert":["خرجت من الصحراء","Out of the desert"],
