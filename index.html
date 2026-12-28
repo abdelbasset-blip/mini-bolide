@@ -816,6 +816,8 @@ const chime=()=>[0,4,7,12].forEach((n,i)=>tone(523*2**(n/12),.5,'triangle',.18,0
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
 
 /* ---------- HUD ---------- */
+// une autre fenêtre du jeu a pu acheter ou gagner : on relit toujours avant de modifier, sinon ses achats seraient effacés
+function sync(){bank=+store.get('bank',bank)||0;for(const c of store.get('cars','0').split(','))owned.add(+c);for(const k of store.get('skins','').split(','))skins.add(k);}
 const homeTxt=()=>{$('mBest').textContent=best;$('mBank').textContent=bank;};
 const hud=$('hud'),toast=$('toast'),scr=['start','pause','over','garage','board','salon','res','opt'];
 let toastT=0;
@@ -871,7 +873,7 @@ function knock(th){th.done=true;th.fly=[rnd(-5,5)+(th.x-cp.x)*4,rnd(6,9),-speed*
 // tickets gagnés -> banque, et record (solo seulement) ; peut être appelée plusieurs fois par partie
 function saveRun(){const s=score();if(daily){const q=dayBest();if(s>(q&&q.day===daily.day?q.score:0)){newRec=true;store.set('daily',JSON.stringify({day:daily.day,score:s,season,up:Math.floor(runT)}));sendScore().catch(()=>{});}}
  else if(!multi&&s>best){newRec=true;best=s;store.set('best',s);store.set('bestInfo',JSON.stringify({season,up:Math.floor(runT),car:carId}));sendScore().catch(()=>{});}
- bank+=tickets-banked;banked=tickets;store.set('bank',bank);}
+ sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);}
 function gameOver(){state='over';saveRun();const s=score();
  $('why').textContent=NAMES[why];$('oSea').textContent=tr(T>=YEAR?'Arrivé en {s}, année {y}':'Arrivé en {s}',{s:SEASONS[season].name.toLowerCase(),y:Math.floor(T/YEAR)+1});$('oScore').textContent=s;$('oTime').textContent=mmss(runT);$('oTick').textContent=tickets;$('oBest').textContent=daily?newRec?tr('Ton meilleur score du jour !'):tr('Ton meilleur du jour : {b}',{b:(dayBest()||{}).score||0}):newRec?tr('Nouveau record !'):tr('Record : {b}',{b:best});
  $('oDay').hidden=!daily;$('restore').hidden=!!daily; // pas de reprise payante dans le défi : même règle pour tous
@@ -892,7 +894,7 @@ async function share(){const q=card,b=$('share');if(!q)return;const say2=m=>{b.t
  const all=q.text+'\n'+q.url,f=q.file&&{files:[q.file],text:all};
  try{if(navigator.share){await navigator.share(f&&navigator.canShare&&navigator.canShare(f)?f:{text:q.text,url:q.url});return;}}catch(e){if(e.name==='AbortError')return;}
  try{await navigator.clipboard.writeText(all);say2(tr('Lien copié'));}catch(e){say2(tr('Partage impossible'));}}
-function restore(){const c=30*2**restores;if(tickets<c)return;tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say(tr('Backup restauré'),'',1.5);chime();}
+function restore(){const c=30*2**restores;if(tickets<c)return;sync();tickets-=c;banked-=c;bank-=c;store.set('bank',bank);restores++;lives=2;inv=3;state='play';speed=12;vy=0;cp.y=0;car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);for(const t of things)if(t.type!=='deco'&&t.d<traveled+35)t.obj.position.y=-50,t.done=true;show(null);say(tr('Backup restauré'),'',1.5);chime();}
 function setPause(p){$('resume').textContent=multi?tr('Reprendre (la course continue !)'):tr('Reprendre');if(p&&state==='play'){$('tip').hidden=true;state='pause';show('pause');}else if(!p&&state==='pause'){state='play';show(null);audio();}}
 function toMenu(){if(state==='pause')saveRun();if(daily){daily=null;setCar(selCar);}leaveSalon();resetWorld(startSea);state='menu';show('start');}
 /* portail */
@@ -935,7 +937,7 @@ function bossUpdate(dt,play){const b=boss;b.dash=Math.max(0,b.dash-dt);b.t+=dt;b
  b.z+=(-Math.max(21,cruise()*.9)-b.z)*Math.min(1,dt*2);b.x+=(b.tx-b.x)*Math.min(1,dt*(b.dash?11:3.5));b.o.position.set(b.x+Math.sin(b.hurt*60)*b.hurt*.6,3.5+Math.sin(b.t*2)*.3,b.z);b.o.rotation.y=Math.sin(b.t*1.3)*.25;b.o.rotation.z=(b.x-b.tx)*(b.dash?.35:0);b.orb.rotation.y+=dt*(b.mad?6:2.2);
  if(play){b.atk-=dt;if(b.atk<=0){R=b.rA;const l=pick([0,1,2].filter(x=>season<3||x!==b.lane));b.lane=l;if(!b.dash)b.tx=LANES[l];const two=b.n>1?[l,pick([0,1,2].filter(x=>x!==l))]:[l];[b.atk,b.n]=bossNext(b);R=Math.random;for(const q of two){const o=mk(OB.bomb,M.obj,1);o.position.set(b.x,3,0);addThing(o,traveled-b.z,{type:'block',kind:'bomb',x:LANES[q],hw:.42,h:.8,hd:.32,bx:b.x,z0:-b.z});}tone(420,.18,'square',.07,140);}
   b.key-=dt;if(b.key<=0){b.key=b.mini?2.5:b.mad?2:2.3;const o=mk(OB.key,M.lightsKey,1);R=b.rK;const l=ri(3);R=Math.random;o.position.x=LANES[l];o.scale.setScalar(1.5);addThing(o,traveled+Math.max(36,cruise()*1.5),{type:'key',x:LANES[l],y:.8});}
-  if(b.mini?b.t>MINI_LEN:timeLeft()<BOSS_OUT){const k=b.mini?0:Math.min(10,tickets);tickets-=k;if(banked>tickets){bank-=banked-tickets;banked=tickets;}b.out=1.2;say(tr('{b} s’échappe',{b:b.name}),k?tr('Il chiffre {k} tickets',{k}):'',1.8);}}
+  if(b.mini?b.t>MINI_LEN:timeLeft()<BOSS_OUT){const k=b.mini?0:Math.min(10,tickets);tickets-=k;if(banked>tickets){sync();bank-=banked-tickets;banked=tickets;store.set('bank',bank);}b.out=1.2;say(tr('{b} s’échappe',{b:b.name}),k?tr('Il chiffre {k} tickets',{k}):'',1.8);}}
  for(let i=b.shots.length-1;i>=0;i--){const q=b.shots[i];q.k+=dt*2.4;q.m.position.lerpVectors(q.a,q.to||b.o.position,Math.min(1,q.k));q.m.position.y+=Math.sin(Math.min(1,q.k)*3.14)*1.5;if(q.k>=1){scene.remove(q.m);b.shots.splice(i,1);if(q.to){say(tr('Raté !'),tr('{b} esquive',{b:b.name}),1);continue;}b.hp--;b.hurt=.5;bossBar();if(season===3&&!b.mini&&!b.mad&&b.hp>0&&b.hp<=b.max/2){b.mad=true;say(tr('Ransomware en colère !'),tr('Ses attaques accélèrent'),1.8);tone(90,.7,'sawtooth',.25,45);}shake=.25;noise(1200,.5);for(let j=0;j<8;j++)puff(b.o.position.x+rnd(-1,1),b.o.position.y+rnd(-1,1),b.z+1,0xffd23f,rnd(-4,4),rnd(-1,4),2,.7,.5,1.8,.9);
   if(b.hp<=0){b.out=1.1;b.win=1;const g=b.mini?150:400+season*200,k=b.mini?5:15;bonus+=g;tickets+=k;say(tr('{b} neutralisé !',{b:b.name}),tr('+{g} points, +{k} tickets',{g,k}),2.6);chime();buzz(150);for(const t of things)if(t.kind==='bomb'&&!t.done)knock(t);b.shots.forEach(x=>scene.remove(x.m));b.shots=[];for(let j=0;j<24;j++)puff(b.o.position.x,b.o.position.y,b.z,pick([0xffd23f,0xff6a10,0xffffff]),rnd(-7,7),rnd(-3,8),rnd(-3,6),1.1,.6,2.6,.95);return;}}}}
 
@@ -959,6 +961,7 @@ const muteTxt=()=>$('mute').textContent=$('mute2').textContent=tr(muted?'Son : c
 $('play').onclick=startRun;$('day').onclick=startDaily;$('again').onclick=()=>daily?startDaily():startRun();$('restore').onclick=restore;$('share').onclick=share;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
 $('optB').onclick=()=>show('opt');$('optX').onclick=()=>show('start');
 $('mute').onclick=$('mute2').onclick=()=>{muted=!muted;store.set('mute',muted?'1':'0');if(AC)mast.gain.value=muted?0:.5;muteTxt();};
+addEventListener('storage',()=>{sync();homeTxt();if(state==='garage')gShow();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;setPause(true);if(state==='pause'||state==='crash')saveRun();});
 const num=(v,a,b)=>{v=+v;return Number.isFinite(v)?Math.max(a,Math.min(b,v)):a;};
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
@@ -979,10 +982,11 @@ const qTxt=()=>$('qualB').textContent=$('qual2').textContent=tr('Graphismes : '+
 $('qualB').onclick=$('qual2').onclick=()=>{qual={auto:'max',max:'low',low:'auto'}[qual];store.set('qual',qual);post=qual!=='low';pxr=qual==='max'?Math.min(DPR,2):qual==='low'?1:Math.min(DPR,1.75);sun.castShadow=true;slow=nF=0;resize();qTxt();prewarm();draw();};
 {const c=+store.get('car',0)||0;setCar(owned.has(c)&&CARS[c]?c:0);selCar=carId;}
 function gShow(){const c=CARS[selCar],own=owned.has(selCar);setCar(selCar);$('gName').textContent=c.name;$('gPerk').textContent=c.perk;$('gRace').textContent=tr('Course : {v} km/h · reprise {a}/5',{v:Math.round(24*c.top*KMH),a:Math.round(c.acc*2-2.4)});$('gBank').textContent=bank;const b=$('gBuy');b.textContent=own?tr('Choisir et jouer'):tr('Acheter ({c} tickets)',{c:c.price});b.disabled=!own&&bank<c.price;if(own)store.set('car',selCar);
- const w=wants(),c2=wantCost();if(w.length){b.textContent=tr('Acheter {n} ({c} tickets)',{n:w.map(q=>q[2][0]).join(' + '),c:c2});b.disabled=bank<c2;}}
-$('gar').onclick=()=>{resetWorld(startSea);state='garage';speed=0;show('garage');gShow();};
+ const w=wants(),c2=wantCost()+(own?0:c.price);if(w.length){b.textContent=tr('Acheter {n} ({c} tickets)',{n:[...own?[]:[c.name],...w.map(q=>q[2][0])].join(' + '),c:c2});b.disabled=bank<c2;}} // tout ce qui est affiché est acheté, voiture comprise
+$('gar').onclick=()=>{sync();resetWorld(startSea);state='garage';speed=0;show('garage');gShow();};
 $('gPrev').onclick=()=>{want={};wear();selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{want={};wear();selCar=(selCar+1)%CARS.length;gShow();};
-$('gBuy').onclick=()=>{audio();const w=wants(),c=wantCost();if(w.length){if(bank<c)return;bank-=c;want={};for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}store.set('bank',bank);store.set('skins',[...skins].filter(Boolean).join(','));chime();wear();gShow();return;}if(owned.has(selCar)){startRun();return;}bank-=CARS[selCar].price;owned.add(selCar);store.set('bank',bank);store.set('cars',[...owned].join(','));chime();gShow();};
+$('gBuy').onclick=()=>{audio();sync();const w=wants(),own=owned.has(selCar),c=wantCost()+(own?0:CARS[selCar].price);if(own&&!w.length){startRun();return;}if(bank<c){gShow();return;}
+ bank-=c;want={};if(!own){owned.add(selCar);store.set('cars',[...owned].join(','));}for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}if(w.length)store.set('skins',[...skins].filter(Boolean).join(','));store.set('bank',bank);chime();wear();gShow();};
 $('gBack').onclick=()=>{want={};wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
 // classement partagé : deux fonctions SQL (supabase/migrations), la table elle-même est fermée
 // pid = identifiant secret du joueur, gardé dans ce navigateur
@@ -1039,7 +1043,7 @@ function startRace(go){salon.ready=false;salon.race=go.id;salon.pts=salon.w;salo
 const PTS=[10,7,5,4,3,2,1,1];
 function points(){const f=salon.fin,mine=f.get('');let w=salon.pts;if(mine&&salon.seen.size)w+=PTS[Math.min(7,[...f.values()].filter(q=>q<mine).length)];if(w!==salon.w){salon.w=w;salon.room.presence({w}).catch(()=>{});}}
 const ptsOf=p=>Math.round(num(p.presence.w,0,99999));
-function finishRace(){if(multi.done)return;multi.done=runT;salon.fin.set('',runT);points();state='over';store.set('race',JSON.stringify({p_name:store.get('nick','')||tr('Joueur'),p_race:salon.race,p_ms:Math.round(runT*1000),p_len:RACE}));sendRace();salon.room.presence({d:RACE,f:runT,v:0}).catch(()=>{});bank+=tickets-banked;banked=tickets;store.set('bank',bank);chime();buzz(100);show('res');results();}
+function finishRace(){if(multi.done)return;multi.done=runT;salon.fin.set('',runT);points();state='over';store.set('race',JSON.stringify({p_name:store.get('nick','')||tr('Joueur'),p_race:salon.race,p_ms:Math.round(runT*1000),p_len:RACE}));sendRace();salon.room.presence({d:RACE,f:runT,v:0}).catch(()=>{});sync();bank+=tickets-banked;banked=tickets;store.set('bank',bank);chime();buzz(100);show('res');results();}
 const ranking=()=>players().filter(p=>p.presence.s===(salon&&salon.race)).map(p=>({p,me:p.sameTab,n:pname(p.presence),f:p.sameTab?multi?multi.done:0:num(p.presence.f,0,3600),d:p.sameTab?traveled:num(p.presence.d,0,RACE)})).sort((a,b)=>(a.f||1e9)-(b.f||1e9)||b.d-a.d);
 function rows(L,items){L.textContent='';for(const q of items){const li=document.createElement('li');for(const [tag,tx] of [['span',q[0]],['span',q[1]],['b',q[2]]]){const e=document.createElement(tag);e.textContent=tx;li.append(e);}if(q[3])li.className='me';L.append(li);}}
 function results(){const k=ranking(),i=k.findIndex(q=>q.me);$('rTitle').textContent=i===0?tr('Victoire !'):tr('Tu es {p}',{p:ord(Math.max(0,i))});rows($('rList'),k.map((q,j)=>[j+1,q.n+(q.me?' '+tr('(toi)'):'')+' · '+tr('{w} pts',{w:ptsOf(q.p)}),q.f?tr('{t} s',{t:q.f.toFixed(1)}):tr('{d} m',{d:Math.floor(q.d)}),q.me]));}
@@ -1205,7 +1209,7 @@ function prewarm(){const g=new THREE.Group(),b=new THREE.BoxGeometry(.01,.01,.01
 resetWorld(0);prewarm();requestAnimationFrame(frame);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 {const b=$('play');b.disabled=$('day').disabled=false;b.textContent=tr('Jouer');homeTxt();}
-window.__mb={get race(){return multi&&{len:RACE,draft:multi.draft,wl:multi.wl,wr:multi.wr,w:salon&&salon.w}},paint,scene,get look(){return [COLORS.findIndex(q=>q[1]===paint.color.getHex()),trail,parts.filter(p=>p.m.visible&&p.m.material.map!==puffTex).length]},get s(){return{state,T,runT,season,lives,tickets,speed,traveled,x:cp.x,y:cp.y,lane,boostT,score:score(),n:things.length}},get things(){return things},startRun,jump,move,turbo,get nitro(){return nitro},charge(){nitro=NITRO},update,draw,manual(){manual=true},time(v){T=v},put(d){traveled=d;clearWorld();decoIn=decoOut=propN=cableN=chunkN=d-10;gateN=Math.ceil(d/ZONE_LEN)*ZONE_LEN;nextRow=d+35;spawnScenery();},give(n){lives=n},get boss(){return boss},get pxr(){return pxr},get progs(){return renderer.info.programs.length},get portal(){return portal},get tun(){return tun},get outside(){return outside.every(o=>o.visible)&&worldG.every(g=>!g.visible)},world(v){forceW=v},info:renderer.info,bank(v){bank=v},best(v){best=v},car:setCar,get ghosts(){return [...ghosts.values()].map(g=>[+g.d.toFixed(1),+g.x.toFixed(2)])},get rank(){return ranking().map(q=>[q.n,+q.d.toFixed(0),q.f])},post(v){post=v},timeLeft,startDaily,fn:{addBlock,addWall,addVirus,addGap,addRamp,addPad,addPower},renderer};
+window.__mb={get race(){return multi&&{len:RACE,draft:multi.draft,wl:multi.wl,wr:multi.wr,w:salon&&salon.w}},paint,scene,get look(){return [COLORS.findIndex(q=>q[1]===paint.color.getHex()),trail,parts.filter(p=>p.m.visible&&p.m.material.map!==puffTex).length]},get s(){return{state,T,runT,season,lives,tickets,speed,traveled,x:cp.x,y:cp.y,lane,boostT,score:score(),n:things.length}},get things(){return things},startRun,jump,move,turbo,get nitro(){return nitro},charge(){nitro=NITRO},update,draw,manual(){manual=true},time(v){T=v},put(d){traveled=d;clearWorld();decoIn=decoOut=propN=cableN=chunkN=d-10;gateN=Math.ceil(d/ZONE_LEN)*ZONE_LEN;nextRow=d+35;spawnScenery();},give(n){lives=n},get boss(){return boss},get pxr(){return pxr},get progs(){return renderer.info.programs.length},get portal(){return portal},get tun(){return tun},get outside(){return outside.every(o=>o.visible)&&worldG.every(g=>!g.visible)},world(v){forceW=v},info:renderer.info,bank(v){bank=v;store.set('bank',v)},best(v){best=v},car:setCar,get ghosts(){return [...ghosts.values()].map(g=>[+g.d.toFixed(1),+g.x.toFixed(2)])},get rank(){return ranking().map(q=>[q.n,+q.d.toFixed(0),q.f])},post(v){post=v},timeLeft,startDaily,fn:{addBlock,addWall,addVirus,addGap,addRamp,addPad,addPower},renderer};
 }
 </script>
 </body>
