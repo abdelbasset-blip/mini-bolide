@@ -1183,17 +1183,28 @@ function makeGhost(v){const o=car.clone(true),body=o.children[0],ci=Math.round(n
  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(256,64,(g)=>{g.font='38px '+FT;g.textAlign='center';g.fillStyle='rgba(24,16,20,.75)';g.beginPath();g.roundRect(4,4,248,56,18);g.fill();g.fillStyle='#fff';g.fillText(pname(v),128,46,236);}),fog:false,depthTest:false,transparent:true}));tag.scale.set(1.9,.475,1);tag.position.y=1.75;o.add(tag);
  o.visible=true;o.rotation.set(0,0,0);body.rotation.set(0,0,0);scene.add(o);return{o,body,mats:[...mats.values()],n:pname(v),c:'#'+COLORS[Math.round(num(v.k,0,COLORS.length-1))][1].toString(16).padStart(6,'0'),d:0,x:0,y:0,tr:Math.round(num(v.t,0,TRAILS.length-1)),trT:0,key:v.c+'|'+v.k+'|'+v.t+'|'+v.h+'|'+v.n};}
 function dropGhost(id){const g=ghosts.get(id);if(!g)return;scene.remove(g.o);g.mats.forEach(m=>m.dispose());ghosts.delete(id);}
-// choc entre deux voitures : chacun ne déplace que la sienne. Celui qui se rabat pousse l'autre d'une voie, ou hors de la route s'il est au bord ;
-// dans la même voie, celui de derrière perd de la vitesse. z<0 : l'autre est devant ; gx = vitesse latérale de l'autre
-function bump(g,id,v,z,gx,me,dt){g.hit=Math.max(0,(g.hit||0)-dt);
- if(state!=='play'||runT<2.5||v.f||offR||inv>0||g.hit>0||Math.abs(z)>1.8||Math.abs(g.x-cp.x)>.95||Math.abs(g.y-cp.y)>.8||Math.abs(g.x)>ROAD_HALF)return;
- g.hit=1;const dx=cp.x-g.x,s=Math.abs(dx)>.2?Math.sign(dx):me<id?-1:1,mine=-multi.vx*s,his=gx*s,by=tr('{n} t’a poussé',{n:iso(pname(v))});
- shake=Math.max(shake,.3);noise(900,.35);tone(150,.25,'square',.14,60);buzz(60);for(let i=0;i<8;i++)puff((cp.x+g.x)/2+rnd(-.2,.2),cp.y+.4,z/2,pick([0xffd23f,0xffffff,0xff8a2b]),rnd(-4,4),rnd(1,4),rnd(-2,3),.5,.2,.5,.95,8);
- if(boostT>0)return;
- if(Math.abs(dx)<.4&&Math.abs(mine)<1.5&&Math.abs(his)<1.5){speed*=z<0?.72:1.08;return;}
- if(his<mine*.6){speed*=.92;return;}
+// choc entre deux voitures : chacun ne déplace que la sienne, et un choc ne fait jamais perdre de vitesse.
+// solid : les voitures ne se traversent pas. De côté, cp.x s'arrête contre l'autre (lo, hi) ; dans la même voie, celle de derrière reste contre
+// le pare-chocs (gap = place devant) et celle de devant est poussée. z<0 : l'autre est devant ; gx = vitesse latérale de l'autre
+const CAR_L=1.6,CAR_W=1.2;
+function solid(g,id,v,z,me){
+ if(state!=='play'||runT<2.5||v.f||offR||Math.abs(z)>4||Math.abs(g.y-cp.y)>.8||Math.abs(g.x)>ROAD_HALF)return;
+ const dx=cp.x-g.x,s=dx>0?1:-1,front=Math.abs(z)<.5?me<id:z>0;
+ if(Math.abs(dx)<.6){if(!front)multi.gap=Math.min(multi.gap,-z-CAR_L);else if(z<CAR_L)multi.push=true;}
+ else if(Math.abs(z)<CAR_L-.1){if(s>0)multi.lo=Math.max(multi.lo,g.x+CAR_W);else multi.hi=Math.min(multi.hi,g.x-CAR_W);
+  // l'autre ne cède pas (turbo, antivirus) : retour dans la voie d'à côté au lieu de rester à cheval
+  if((LANES[lane]-g.x)*s<CAR_W-.1){multi.held=true;if(multi.stuck>.6){multi.stuck=0;lane=Math.max(0,Math.min(2,Math.round(g.x/1.6)+1+s));}}}}
+// celui qui change de voie (l = voie visée, envoyée aux autres) pousse celui qui tient la sienne
+function bump(g,id,v,z,gx,me,dt){g.hit=Math.max(0,(g.hit||0)-dt);if(Math.abs(z)>CAR_L+.6||Math.abs(g.x-cp.x)>.9)g.touch=false;
+ if(state!=='play'||runT<2.5||v.f||offR||inv>0||g.hit>0||Math.abs(z)>CAR_L+.1||Math.abs(g.x-cp.x)>CAR_W+.12||Math.abs(g.y-cp.y)>.8||Math.abs(g.x)>ROAD_HALF)return;
+ const dx=cp.x-g.x,s=Math.abs(dx)>.2?Math.sign(dx):me<id?-1:1,mine=(cp.x-LANES[lane])*s>.25,his=Number.isInteger(v.l)?(LANES[num(v.l,0,2)]-g.x)*s>.25:gx*s>.8,by=tr('{n} t’a poussé',{n:iso(pname(v))}),line=!mine&&!his,fast=num(v.v,0,60)-speed;
+ if(line?Math.abs(dx)>.6||fast*z<=0||g.touch&&fast<5:Math.abs(z)>CAR_L-.1)return; // côte à côte, ou l'un derrière l'autre sans se rapprocher
+ g.hit=1;g.touch=line;shake=Math.max(shake,.3);noise(900,.35);tone(150,.25,'square',.14,60);buzz(60);for(let i=0;i<8;i++)puff((cp.x+g.x)/2+rnd(-.2,.2),cp.y+.4,z/2,pick([0xffd23f,0xffffff,0xff8a2b]),rnd(-4,4),rnd(1,4),rnd(-2,3),.5,.2,.5,.95,8);
+ const ram=line&&z>0&&fast>5; // il arrive beaucoup plus vite par derrière (turbo) : il m'écarte d'une voie
+ if(boostT>0||line&&!ram||mine&&!his)return;
  if(shield){shield=false;inv=.6;say(tr('Antivirus utilisé'),'',1.2);return;}
- const to=Math.round(cp.x/1.6)+1+s;if(to<0||to>2){offR={s,t:1.15};lane=s<0?0:2;speed*=.7;vy=5.5;streak=0;say(tr('Hors piste !'),by,1.4);}else{lane=to;speed*=.85;vy=Math.max(vy,2.5);say(tr('Choc !'),by,1);}}
+ let to=Math.round(cp.x/1.6)+1+s;if(ram&&(to<0||to>2))to=1;
+ if(to<0||to>2){offR={s,t:1.15};lane=s<0?0:2;vy=5.5;streak=0;say(tr('Hors piste !'),by,1.4);}else{lane=to;vy=Math.max(vy,2.5);say(tr('Choc !'),by,1);}}
 function net(dt){
  if(!salon){listT-=dt;if(lobby&&listT<=0&&!$('salon').classList.contains('off')&&!$('sOut').hidden){listT=1;const c={};for(const p of lobby.peers()){const k=p.presence&&p.presence.salon;if(!p.sameTab&&typeof k==='string'&&/^[A-Z0-9]{4}$/.test(k))c[k]=(c[k]||0)+1;}
    const key=JSON.stringify(c),B=$('sOpen');if(B.dataset.k!==key){B.dataset.k=key;B.textContent='';for(const k of Object.keys(c).slice(0,4)){const b=document.createElement('button');b.textContent=tr('Salon ouvert {k} · joueurs : {n}',{k,n:c[k]});b.onclick=()=>enter(k);B.append(b);}}}return;}
@@ -1208,13 +1219,13 @@ function net(dt){
  if(!multi)return;
  if(state==='count'){const a=Math.ceil(cd);cd-=dt;const b=Math.ceil(cd);if(a!==b){if(b>0&&b<=3){say(String(b),'',1);tone(440,.15,'square',.1);}else if(b<=0){state='play';speed=12;say(tr('Partez !'),'',1);tone(880,.4,'square',.12);}}}
  if(!multi.finish&&traveled>RACE-VIEW){multi.finish=true;addFinish();}
- sendT-=dt;if(sendT<=0&&(state==='play'||state==='count')){sendT=.08;salon.room.presence({d:+traveled.toFixed(1),x:+cp.x.toFixed(2),y:+cp.y.toFixed(2),v:+speed.toFixed(1),a:multi.a}).catch(()=>{});}
- const now=Date.now(),here=new Set();multi.lead=0;multi.draft=multi.wl=multi.wr=false;if(dt>0){multi.vx=(cp.x-multi.px)/dt;multi.px=cp.x;}
+ sendT-=dt;if(sendT<=0&&(state==='play'||state==='count')){sendT=.08;salon.room.presence({d:+traveled.toFixed(1),x:+cp.x.toFixed(2),y:+cp.y.toFixed(2),v:+speed.toFixed(1),l:lane,a:multi.a}).catch(()=>{});}
+ const now=Date.now(),here=new Set();multi.lead=0;multi.draft=multi.wl=multi.wr=multi.push=multi.held=false;multi.gap=multi.hi=1e9;multi.lo=-1e9;if(dt>0){multi.vx=(cp.x-multi.px)/dt;multi.px=cp.x;}
  for(const p of ps){if(p.sameTab||p.presence.s!==salon.race)continue;const v=p.presence,id=p.peer;here.add(id);let g=ghosts.get(id);const key=v.c+'|'+v.k+'|'+v.t+'|'+v.h+'|'+v.n;if(g&&g.key!==key){dropGhost(id);g=null;}if(!g){g=makeGhost(v);ghosts.set(id,g);}
   const d=num(v.d,0,RACE+20),tgt=d+num(v.v,0,60)*Math.min(.5,Math.max(0,now-p.updatedAt)/1000+.08);if(!v.f)multi.lead=Math.max(multi.lead,d);
   g.d+=num(v.v,0,60)*dt;g.d=Math.abs(tgt-g.d)>40?tgt:g.d+(tgt-g.d)*Math.min(1,dt*9);const px=g.x,k=Math.min(1,dt*12);g.x+=(num(v.x,-4.2,4.2)-g.x)*k;g.y+=(num(v.y,0,6)-g.y)*k;
   const z=traveled-g.d;g.o.position.set(g.x,g.y,z);g.o.visible=z<9&&z>-145;if(g.tr&&z<2&&z>-35&&(g.trT-=dt)<=0){g.trT=.12;trailPuff(g.tr,g.x,g.y,z+.75,Math.max(0,speed-num(v.v,0,60)*.7));}g.body.rotation.z=-(g.x-px)/Math.max(dt,.001)*.03;if(!v.f&&!offR&&state==='play'){const q=g.x-cp.x;if(z<-2.5&&z>-14&&Math.abs(q)<.7)multi.draft=true;if(z>1&&z<12&&Math.abs(q)>.9&&Math.abs(q)<2.4)multi[q<0?'wl':'wr']=true;}
-  if(dt>0)bump(g,id,v,z,(g.x-px)/dt,me?me.peer:'',dt);const near=z>1.2&&z<5&&Math.abs(g.x-cp.x)<1.2||Math.abs(z)<1.2&&Math.abs(g.x-cp.x)<.5;for(const m of g.mats)m.opacity=near?.35:1;
+  if(dt>0){solid(g,id,v,z,me?me.peer:'');bump(g,id,v,z,(g.x-px)/dt,me?me.peer:'',dt);}const near=z>1.2&&z<5&&Math.abs(g.x-cp.x)<1.2||Math.abs(z)<1.2&&Math.abs(g.x-cp.x)<.5;for(const m of g.mats)m.opacity=near?.35:1;
   const a=num(v.a,0,999),old=salon.seen.get(id);salon.seen.set(id,a);
   if(old!==undefined&&a>old&&state==='play'&&ddos<=0){if(shield){shield=false;say(tr('DDoS bloqué'),tr('Antivirus utilisé'),1.4);}else{ddos=2.2;boostT=0;say(tr('DDoS reçu !'),tr('de {n}',{n:iso(pname(v))}),1.5);buzz(80);tone(300,.5,'sawtooth',.15,70);}}}
  for(const id of [...ghosts.keys()])if(!here.has(id))dropGhost(id);
@@ -1253,7 +1264,7 @@ function update(dt,real=dt){
   if(patch){if(!patch.on&&traveled>patch.a-14){patch.on=true;say(tr('Patch Tuesday !'),tr('Pluie de tickets'),2.2);chime();}if(traveled>patch.b){patch=null;patchNext=runT+80;shield=true;say(tr('Système à jour'),tr('Antivirus offert'),1.6);}}
   if(!multi&&misWait>0&&(misWait-=dt)<=0)newMission();music(dt);}
  else if(state==='menu')speed=7;else if(state==='count')speed=0;else speed*=Math.pow(.04,dt);
- const ds=speed*dt;traveled+=ds;if(play)dist+=ds;
+ let ds=speed*dt;if(multi&&play){multi.stuck=multi.held?(multi.stuck||0)+dt:0;if(multi.push)ds*=1.12;if(ds>multi.gap)ds=Math.max(ds*.5,multi.gap);}traveled+=ds;if(play)dist+=ds;
  roadTex.offset.y+=ds*40/TRACK_LEN;tunTex.offset.y=tunGlow.offset.y=glassTex.offset.y=sandTex.offset.y=stoneTex.offset.y=pathTex.offset.y=mossTex.offset.y=roadTex.offset.y;soilTex.offset.y+=ds*30/TRACK_LEN;wallTex.offset.x+=ds*60/TRACK_LEN;fibTex.offset.y-=dt*1.8;waterTex.offset.x+=dt*.25;
  ledT-=dt;if(ledT<=0){ledT=.28;ledTex.offset.y=ri(UNITS)/UNITS;}
  U.uT.value=t;skyU.t.value=t;skyU.lin.value=post?1:0;fin.uniforms.t.value=t;cineT=Math.max(0,cineT-dt);flA=Math.max(0,flA-dt*1.1);fin.uniforms.fl.value.w=flA*flA;
@@ -1268,7 +1279,7 @@ function update(dt,real=dt){
   if(daily&&portal&&!portal.seg&&nextRow>portal.d){portal.seg=true;segN++;segT+=LEN[season];rowN=0;}
   rowKey=patch&&!patch.sp&&nextRow>=patch.a?'patch'+patchN++:wave&&!wave.sp&&nextRow>=wave.a?'wave'+segN:'row'+segN+'.'+rowN;R=multi?multi.rng:rngFor(rowKey);nextRow=spawnRow(nextRow);R=Math.random;}}
  // physique
- const grip=under()?WORLDS[tun.w].grip:SEASONS[season].grip,px=cp.x;if(offR&&(offR.t-=dt)<=0){offR=null;inv=Math.max(inv,1.2);}cp.x+=((offR?offR.s*3.9:LANES[lane])-cp.x)*Math.min(1,dt*(offR?6:grip));const gnd=Math.abs(cp.x)>ROAD_HALF?SIDE_Y:0;if(offR&&cp.y<=gnd+.02){vy=1.8;puff(cp.x+rnd(-.5,.5),gnd+.1,.5,pick([0x6fae3c,0xa98556]),rnd(-2,2),rnd(1,3),speed*.4,.6,.2,.8,.8,6);}const lat=(cp.x-px)/Math.max(dt,1e-3);
+ const grip=under()?WORLDS[tun.w].grip:SEASONS[season].grip,px=cp.x;if(offR&&(offR.t-=dt)<=0){offR=null;inv=Math.max(inv,1.2);}cp.x+=((offR?offR.s*3.9:LANES[lane])-cp.x)*Math.min(1,dt*(offR?6:grip));if(multi&&play&&!offR&&multi.lo<multi.hi)cp.x=Math.max(multi.lo,Math.min(multi.hi,cp.x));const gnd=Math.abs(cp.x)>ROAD_HALF?SIDE_Y:0;if(offR&&cp.y<=gnd+.02){vy=1.8;puff(cp.x+rnd(-.5,.5),gnd+.1,.5,pick([0x6fae3c,0xa98556]),rnd(-2,2),rnd(1,3),speed*.4,.6,.2,.8,.8,6);}const lat=(cp.x-px)/Math.max(dt,1e-3);
  if(jumpBuf>0){jumpBuf-=dt;if(play&&cp.y<.02){vy=9;jumpBuf=0;tone(260,.18,'square',.06,620);}}
  vy-=28*dt;cp.y+=vy*dt;if(cp.y<=gnd){if(vy<-6){shake=Math.max(shake,.08);for(let i=0;i<4;i++)puff(cp.x+rnd(-.4,.4),.1,.3,under()?WORLDS[tun.w].land:SEASONS[season].snow?0xffffff:0xc9a07a,rnd(-1,1),rnd(.3,1),0,.6,.3,1.1);}cp.y=gnd;vy=0;}
  if(state==='crash'){crashT+=dt;car.rotation.y+=dt*9*Math.max(0,1-crashT);if(crashT>1.2)gameOver();}
