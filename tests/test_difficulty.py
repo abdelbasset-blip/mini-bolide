@@ -323,6 +323,7 @@ with sync_playwright() as p:
         rt.fulfill(json={**{k: g[k] for k in ("best", "info", "name", "pid")}, "bank": sum(g["nets"].values()), "cars": sorted(g["cars"]), "skins": sorted(g["skins"])})
     def device(**kv):
         c = b.new_context(viewport={"width": 320, "height": 480}, locale="fr-FR"); d = c.new_page(); d.set_default_timeout(60000); d.on("pageerror", lambda e: errs.append(str(e)))
+        d.add_init_script("{const A=window.AudioContext;window.AudioContext=class extends A{constructor(){super();window.ac=this}}}")
         d.route("**/*", serve); d.route("**/rpc/*", lambda rt: rt.abort()); d.route("**/rpc/sync_garage", garage)
         d.goto("http://game.test/lang.js"); d.evaluate("o=>{for(const k in o)localStorage.setItem('mb2_'+k,o[k])}", {"tuto": "1", "qual": "low", **kv}); d.goto("http://game.test/"); d.wait_for_function(ready); d.evaluate("__mb.manual()"); return d
     def has(d): d.wait_for_timeout(150); return d.evaluate("['bank','cars','skins','best','nick'].map(k=>{const v=localStorage.getItem('mb2_'+k)||'';return k==='cars'||k==='skins'?v.split(',').sort().join():v})")
@@ -342,6 +343,12 @@ with sync_playwright() as p:
     check("recovery code: one garage on every device, tickets never doubled", rc == {"code": True, "wrong": ["Code inconnu", "300"], "joined": ["2300", "0,1,4", "c6", "900", "Lina"], "pid": True,
         "bought": [["1400", "0,1,3,4"]]*2, "ask": ["ZZZZYYYYXXXX", "70"], "switched": ["1400", "0,1,3,4"]}, rc)
     for d in (d1, d2, d3): d.context.close()
+    # no sound while the game is in the background; a one-time reminder to save the garage
+    d = device(cars="0,4", nick="Lina"); hide = "h=>{Object.defineProperty(document,'hidden',{value:h,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"
+    d.click("#play"); d.wait_for_function("ac.state==='running'"); d.evaluate("__mb.update(1/60)"); d.evaluate(hide, True); d.wait_for_timeout(300); snd = [d.evaluate("ac.state")]; d.evaluate(hide, False); d.wait_for_timeout(300); snd += d.evaluate("[ac.state,__mb.s.state]")
+    check("sound stops when the game goes to the background and comes back", snd == ["suspended", "running", "pause"], snd)
+    tip = d.evaluate("""()=>{ const $=i=>document.getElementById(i), vis=i=>$(i).checkVisibility({visibilityProperty:true}), o=[]; $('quit').click(); $('gar').click(); o.push(vis('gSave')); $('gSave').click(); o.push(vis('vNew')); $('vX').click(); o.push(vis('garage'),vis('gSave')); $('gBack').click(); $('gar').click(); o.push(vis('gSave')); $('gBack').click(); return o; }""")
+    check("garage: reminder to save it with a code, shown once", tip == [True, True, True, False, False], tip); d.context.close()
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
       window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};

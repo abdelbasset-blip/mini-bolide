@@ -66,7 +66,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #spd i{display:grid;place-content:center;height:100%;border-radius:50%;background:rgba(24,16,20,.8);color:#fff;text-align:center;font:800 12px/1 Nunito,Cairo,sans-serif}#spd b{display:block;font:400 25px/1 'Lilita One',Lalezar,sans-serif;font-variant-numeric:tabular-nums}
 #map{position:fixed;left:12px;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 90px);width:104px;height:190px;pointer-events:none}
 .warn{position:fixed;bottom:42px;width:34px;height:40px;pointer-events:none;fill:#ff4b3e;stroke:#fff;stroke-width:1.5;opacity:0}.warn.on{opacity:1;animation:nitro .3s infinite alternate}#wl{left:calc(50% - 62px)}#wr{right:calc(50% - 62px)}
-#spd[hidden],#map[hidden]{display:none}.seg.len{grid-template-columns:repeat(3,1fr)}#gRace{font-size:13px;text-wrap:balance;opacity:.85}
+#spd[hidden],#map[hidden]{display:none}.seg.len{grid-template-columns:repeat(3,1fr)}#gSave{width:100%;min-height:44px;margin-top:10px;border:2px solid #ffc933;border-radius:12px;background:#fff3c4;font:800 15px Nunito,Cairo,sans-serif}#gSave[hidden]{display:none}#gRace{font-size:13px;text-wrap:balance;opacity:.85}
 #toast{position:fixed;left:16px;right:16px;top:32%;text-align:center;text-wrap:balance;font:400 clamp(28px,8vw,50px)/1.05 'Lilita One',Lalezar,sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 30px rgba(0,0,0,.45);opacity:0;transition:opacity .4s;pointer-events:none}
 #tip{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:max-content;max-width:88vw;display:flex;align-items:center;gap:14px;padding:10px 20px;border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px rgba(20,10,0,.4);font:800 19px/1.25 Nunito,Cairo,sans-serif;pointer-events:none}
 #tip[hidden]{display:none}#tip b{font-size:38px;line-height:1;color:var(--blue)}
@@ -186,6 +186,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   <div class="gh"><button class="nav" id="gPrev" aria-label="Voiture précédente">‹</button><div><h2 id="gName"></h2><p id="gPerk"></p><p id="gRace"></p></div><button class="nav" id="gNext" aria-label="Voiture suivante">›</button></div>
   <div class="seg sw" id="colSel" role="group" aria-label="Couleur" style="margin-top:12px"></div>
   <div class="lab gl"><span id="trLab">Traînée</span><span><span>Tes tickets :</span> <b id="gBank">0</b></span></div><div class="seg" id="trSel" role="group" aria-labelledby="trLab"></div>
+  <button id="gSave" hidden>Garde ton garage avec un code</button>
   <div class="two" style="grid-template-columns:2fr 1fr"><button class="btn alt" id="gBuy"></button><button class="btn alt" id="gBack">Menu</button></div>
 </div></div>
 <div class="screen off" id="board"><div class="card">
@@ -969,10 +970,12 @@ cv.addEventListener('pointermove',e=>{if(!dn||mv||e.pointerId!==id)return;const 
 cv.addEventListener('pointerup',e=>{if(e.pointerId!==id)return;if(dn&&!mv){const q=$('nitro').getBoundingClientRect();if(!(sx>q.left-8&&sx<q.right+8&&sy>q.top-8&&sy<q.bottom+8&&turbo())&&performance.now()-st<260)jump();}dn=false;});cv.addEventListener('pointercancel',e=>{if(e.pointerId===id)dn=false;});}
 const muteTxt=()=>$('mute').textContent=$('mute2').textContent=tr(muted?'Son : coupé':'Son : activé');muteTxt();
 $('play').onclick=startRun;$('day').onclick=startDaily;$('again').onclick=()=>daily?startDaily():startRun();$('restore').onclick=restore;$('share').onclick=share;$('pauseB').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);$('quit').onclick=$('menuB').onclick=toMenu;
-$('optB').onclick=()=>show('opt');$('optX').onclick=()=>show('start');$('savB').onclick=()=>{show('sav');savTxt();};$('vX').onclick=()=>show('opt');
+$('optB').onclick=()=>show('opt');$('optX').onclick=()=>show('start');$('savB').onclick=()=>{show('sav');savTxt();};$('gSave').onclick=()=>{store.set('savTip','1');show('sav');savTxt();};$('vX').onclick=()=>{if(state==='garage'){show('garage');gShow();}else show('opt');};
 $('mute').onclick=$('mute2').onclick=()=>{muted=!muted;store.set('mute',muted?'1':'0');if(AC)mast.gain.value=muted?0:.5;muteTxt();};
 addEventListener('storage',()=>{sync();homeTxt();if(state==='garage')gShow();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncG();return;}setPause(true);if(state==='pause'||state==='crash')saveRun();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(AC)AC.resume().catch(()=>{});syncG();return;}
+ // caché, le navigateur n'affiche plus d'image : sans cette coupure, le bruit du moteur resterait bloqué
+ if(AC){engG.gain.value=0;AC.suspend().catch(()=>{});}setPause(true);if(state==='pause'||state==='crash')saveRun();});
 const num=(v,a,b)=>{v=+v;return Number.isFinite(v)?Math.max(a,Math.min(b,v)):a;};
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
 [...$('seaSel').children].forEach((b,i)=>b.onclick=()=>{startSea=i;press($('seaSel'),i);resetWorld(i);});
@@ -991,13 +994,13 @@ const QN={auto:'auto',max:'élevés',low:'légers'};
 const qTxt=()=>$('qualB').textContent=$('qual2').textContent=tr('Graphismes : '+QN[qual]);qTxt();
 $('qualB').onclick=$('qual2').onclick=()=>{qual={auto:'max',max:'low',low:'auto'}[qual];store.set('qual',qual);post=qual!=='low';pxr=qual==='max'?Math.min(DPR,2):qual==='low'?1:Math.min(DPR,1.75);sun.castShadow=true;slow=nF=0;resize();qTxt();prewarm();draw();};
 {const c=+store.get('car',0)||0;setCar(owned.has(c)&&CARS[c]?c:0);selCar=carId;}
-function gShow(){const c=CARS[selCar],own=owned.has(selCar);setCar(selCar);$('gName').textContent=c.name;$('gPerk').textContent=c.perk;$('gRace').textContent=tr('Course : {v} km/h · reprise {a}/5',{v:Math.round(24*c.top*KMH),a:Math.round(c.acc*2-2.4)});$('gBank').textContent=bank;const b=$('gBuy');b.textContent=own?tr('Choisir et jouer'):tr('Acheter ({c} tickets)',{c:c.price});b.disabled=!own&&bank<c.price;if(own)store.set('car',selCar);
+function gShow(){const c=CARS[selCar],own=owned.has(selCar);setCar(selCar);$('gName').textContent=c.name;$('gPerk').textContent=c.perk;$('gSave').hidden=owned.size<2||!!store.get('code','')||store.get('savTip','0')==='1';$('gRace').textContent=tr('Course : {v} km/h · reprise {a}/5',{v:Math.round(24*c.top*KMH),a:Math.round(c.acc*2-2.4)});$('gBank').textContent=bank;const b=$('gBuy');b.textContent=own?tr('Choisir et jouer'):tr('Acheter ({c} tickets)',{c:c.price});b.disabled=!own&&bank<c.price;if(own)store.set('car',selCar);
  const w=wants(),c2=wantCost()+(own?0:c.price);if(w.length){b.textContent=tr('Acheter {n} ({c} tickets)',{n:[...own?[]:[c.name],...w.map(q=>q[2][0])].join(' + '),c:c2});b.disabled=bank<c2;}} // tout ce qui est affiché est acheté, voiture comprise
 $('gar').onclick=()=>{sync();resetWorld(startSea);state='garage';speed=0;show('garage');gShow();};
 $('gPrev').onclick=()=>{want={};wear();selCar=(selCar+CARS.length-1)%CARS.length;gShow();};$('gNext').onclick=()=>{want={};wear();selCar=(selCar+1)%CARS.length;gShow();};
 $('gBuy').onclick=()=>{audio();sync();const w=wants(),own=owned.has(selCar),c=wantCost()+(own?0:CARS[selCar].price);if(own&&!w.length){startRun();return;}if(bank<c){gShow();return;}
  bank-=c;want={};if(!own){owned.add(selCar);store.set('cars',[...owned].join(','));}for(const [k,i] of w){skins.add(k+i);store.set(LOOK[k][1],i);}if(w.length)store.set('skins',[...skins].filter(Boolean).join(','));store.set('bank',bank);chime();wear();gShow();syncG();};
-$('gBack').onclick=()=>{want={};wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
+$('gBack').onclick=()=>{if(!$('gSave').hidden)store.set('savTip','1');want={};wear();if(!owned.has(selCar)){selCar=Math.min(4,+store.get('car',0)||0);setCar(selCar);}toMenu();};
 // classement partagé : deux fonctions SQL (supabase/migrations), la table elle-même est fermée
 // pid = identifiant secret du joueur, gardé dans ce navigateur
 let pid=store.get('pid','');if(!/^[0-9a-f-]{36}$/.test(pid)){const h=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');pid=h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');store.set('pid',pid);}
