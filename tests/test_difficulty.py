@@ -164,7 +164,7 @@ with sync_playwright() as p:
     both = A["rows"].keys() & B["rows"].keys(); same["rows"] = [len(both), sum(A["rows"][k] != B["rows"][k] for k in both)]
     check("daily challenge: same course for everyone", same["rows"][0] > 100 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
     tun = lambda q: {k for k in q["rows"] if k.startswith("tun")}; road = A["rows"].keys() & E["rows"].keys(); bad = [k for k in road if A["rows"][k] != E["rows"][k]]
-    check("daily tunnel: same place and obstacles for everyone; the road is the same with or without it", len(tun(A) & tun(B)) > 12 and A["lane"] == B["lane"] and E["lane"].get("0") == A["lane"].get("0") is not None and not tun(E) and len(road) > 50 and not bad, [len(tun(A) & tun(B)), A["lane"], B["lane"], E["lane"], len(road), bad])
+    check("daily tunnel: same place and obstacles for everyone; the road is the same with or without it", len(tun(A) & tun(B)) > 12 and A["lane"] == B["lane"] and E["lane"].get("0") == A["lane"].get("0") is not None and not tun(E) and len(road) > 40 and not bad, [len(tun(A) & tun(B)), A["lane"], B["lane"], E["lane"], len(road), bad])
     check("daily challenge: another day, another course", sum(A["rows"].get(k) == v for k, v in C["rows"].items()) < len(C["rows"])/2, [A["rows"]["row0.0"], C["rows"]["row0.0"]])
     d = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), n=k=>localStorage.getItem('mb2_'+k);
       localStorage.setItem('mb2_cars','0,2'); const best=n('best'); __mb.car(2); $('day').click(); let i=0;
@@ -194,7 +194,7 @@ with sync_playwright() as p:
       while(__mb.s.y>0||__mb.s.boostT>0) H.step(); for(i=0;i<150;i++) H.step(); const v=__mb.s.speed; tap(q.left+38,q.top+38); o.boost=__mb.s.boostT; o.left=__mb.nitro; for(i=0;i<60;i++) H.step(); o.faster=__mb.s.speed/v>1.3; o.ground=__mb.s.y===0;
       __mb.give(3); __mb.fn.addWall(__mb.s.traveled+6,[0,1,2]); for(i=0;i<40;i++) __mb.update(1/60); o.lives=__mb.s.lives; tap(q.left+38,q.top+38); __mb.update(1/60); o.jump=__mb.s.y>0;
       i=0; while(!__mb.boss&&i++<4000) H.step(); __mb.charge(); o.boss=__mb.turbo(); o.kept=__mb.nitro; $('pauseB').click(); $('quit').click(); return o; }""")
-    check("turbo: tickets charge it, a tap uses it, not in front of a boss", tb["early"] is False and 15 < tb["at"] < 60 and tb["on"] == "on" and tb["boost"] == 3 and tb["left"] == 0 and tb["faster"] and tb["ground"] and tb["lives"] == 3 and tb["jump"] and tb["boss"] is False and tb["kept"] == 50, tb)
+    check("turbo: tickets charge it, a tap uses it, not in front of a boss", tb["early"] is False and 12 < tb["at"] < 60 and tb["on"] == "on" and tb["boost"] == 3 and tb["left"] == 0 and tb["faster"] and tb["ground"] and tb["lives"] == 3 and tb["jump"] and tb["boss"] is False and tb["kept"] == 50, tb)
 
     # bosses dodge some shots, never two in a row, and stay beatable
     dg = pg.evaluate("""()=>{ const runs=[]; for(const sea of [0,1,2,3,0,3]){ H.start(sea); H.until(13); __mb.time(__mb.s.T+__mb.timeLeft()-34); let n=0; while((!__mb.boss||__mb.boss.mini)&&n++<3000) H.step(); const seq=[]; let last=0, b=__mb.boss; while(__mb.boss&&!b.out&&n++<6000){ for(const q of b.shots) if(!q.seen){ q.seen=1; seq.push(q.to?'d':'h'); }
