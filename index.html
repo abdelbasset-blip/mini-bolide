@@ -786,7 +786,7 @@ let nextRow=0,decoIn=0,decoOut=0,propN=0,cableN=0,gateN=0,chunkN=0,decoI=0,dustT
 // rangées numérotées par saison (segN) : un joueur plus lent retrouve la même course après chaque portail
 let daily=null,patchN=0,segN=0,segT=0,rowKey='';
 const rngFor=k=>{if(!daily)return Math.random;let h=2166136261;for(const c of daily.day+k)h=Math.imul(h^c.charCodeAt(0),16777619);return seeded(h);};
-let portal=null,boss=null,bossDone=false,bossK=0,wave=null,waveDone=false,miniDone=false,tuto=null,patch=null,patchNext=0,flA=0,bank=+store.get('bank',0)||0,banked=0,newRec=false,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
+let portal=null,boss=null,bossDone=false,bossK=0,first=true,wave=null,waveDone=false,miniDone=false,tuto=null,patch=null,patchNext=0,flA=0,bank=+store.get('bank',0)||0,banked=0,newRec=false,owned=new Set(store.get('cars','0').split(',').map(Number)),selCar=0;
 // tun = monde caché annoncé ou en cours : {w monde (WORLDS), d entrée, l voie, in dedans, t temps passé, k rangée, end sortie, row rangée de la route à reprendre}
 let tun=null,tunDone=false,tunN=0,forceW=-1;const under=()=>!!tun&&tun.in;
 let multi=null,ddos=0,offR=null,near=0;let RACE=2400;const LENS=[1200,2400,3600],lenOf=v=>v===0||v===2?v:1,KMH=8,LEG=600,racePace=d=>15+Math.min(9,d*.005);
@@ -924,7 +924,7 @@ function virusMove(th,dt,z){const h=heat(),ttc=-z/Math.max(8,speed);if(ttc<.5)re
   else{const g=pick(LANES.filter(x=>Math.abs(x-th.x)>.5&&(h>.6||Math.abs(x-th.x)<2)));
    if(R()<h*.35){th.back=th.tx;th.tx=(th.x+g)/2;th.hop=.16;}else{th.tx=g;th.hop=rnd(.35,1.1-h*.5);}}}
  const m=(4+h*5)*dt;th.x+=Math.max(-m,Math.min(m,th.tx-th.x));}
-function resetWorld(sea){clearWorld();tun=null;tunDone=false;tunN=0;setSide();season=sea;T=SEASONS[sea].start;endT=T+LEN[sea];runT=0;cineT=0;portal=null;portG.visible=false;endBoss();bossDone=waveDone=false;wave=null;bossK=0;miniDone=false;tuto=null;$('tip').hidden=true;patch=null;patchNext=MINI_IN+MINI_LEN+1;patchN=segN=segT=0;flA=0;setSeasonNow(sea);traveled=0;decoIn=decoOut=propN=cableN=chunkN=-10;gateN=ZONE_LEN;for(let i=0;i<WN;i++)wxReset(i,true);spawnScenery();
+function resetWorld(sea){clearWorld();tun=null;tunDone=false;tunN=0;setSide();season=sea;T=SEASONS[sea].start;endT=T+LEN[sea];runT=0;cineT=0;portal=null;portG.visible=false;endBoss();bossDone=waveDone=false;wave=null;bossK=0;first=true;miniDone=false;tuto=null;$('tip').hidden=true;patch=null;patchNext=MINI_IN+MINI_LEN+1;patchN=segN=segT=0;flA=0;setSeasonNow(sea);traveled=0;decoIn=decoOut=propN=cableN=chunkN=-10;gateN=ZONE_LEN;for(let i=0;i<WN;i++)wxReset(i,true);spawnScenery();
  cp.set(0,0,0);car.rotation.set(0,0,0);carBody.rotation.set(0,0,0);car.visible=true;lane=1;offR=null;vy=0;boostT=0;nitro=0;nitroTip=false;wifiT=0;shield=false;inv=0;speed=8;}
 // jour en temps universel : il change au même instant pour tout le monde
 const today=()=>new Date().toISOString().slice(0,10);
@@ -983,7 +983,7 @@ function toMenu(){if(state==='pause')saveRun();if(daily){daily=null;setCar(selCa
 function openPortal(){const n=(season+1)%4;portal={d:multi?multi.nextP:traveled+VIEW+4,n};if(multi)multi.nextP+=LEG;for(const m of seasonals)if(m.tints)m.u.tB.value.copy(m.tints[n]);U.uSnowB.value=SEASONS[n].snow;U.uWave.value.copy(WAVE_COL[n]);
  const c=new THREE.Color(PCOL[n]);portG.children[0].material.color.copy(c).multiplyScalar(2.6);portG.children[1].material.uniforms.c.value.copy(c);portG.children[2].material.map=signTex[n];portG.children[2].material.needsUpdate=true;portG.visible=true;
  say(tr('{s} en approche',{s:SEASONS[n].name}),tr('Traverse le portail'),2.4);}
-function crossPortal(){const n=portal.n,s=SEASONS[n];season=n;portal.done=true;if(!multi){T=Math.max(T,endT);endT+=LEN[n];}cineT=2.8;inv=Math.max(inv,3);bossDone=tunDone=waveDone=false;wave=null;bossK=0;scene.environment=ENV[n];flA=1;fin.uniforms.fl.value.set(...new THREE.Color(PCOL[n]).lerp(new THREE.Color(1,1,1),.35).toArray(),1);
+function crossPortal(){const n=portal.n,s=SEASONS[n];season=n;portal.done=true;if(!multi){T=Math.max(T,endT);endT+=LEN[n];}cineT=2.8;inv=Math.max(inv,3);bossDone=tunDone=waveDone=false;wave=null;bossK=0;first=false;scene.environment=ENV[n];flA=1;fin.uniforms.fl.value.set(...new THREE.Color(PCOL[n]).lerp(new THREE.Color(1,1,1),.35).toArray(),1);
  for(let i=0;i<WN;i++)wxReset(i,true);for(let i=0;i<30;i++)puff(cp.x+rnd(-3,3),rnd(.3,4),rnd(-8,2),pick(WX[n].c),rnd(-3,3),rnd(0,4),rnd(2,8),1.5,.3,1.3,.8,3);
  bonus+=200;if(lives<maxLives())lives++;say(n===0?tr('Bonne année !'):tr('{s} !',{s:s.name}),s.msg,3);chime();noise(900,.4);buzz(60);}
 /* monde caché : panneau, entrée sur une voie de côté, puis 24 s ailleurs pendant que la saison attend
@@ -1002,7 +1002,8 @@ function tunUpdate(dt,play){shellU.o.value=traveled%9506;shellU.near.value=scene
  else{if(play)tun.t+=dt;if(!tun.end&&(SIDE_LEN-tun.t)*speed<=VIEW){tun.end=traveled+VIEW;setArch(0,4.1,2.85,PCOL[season]);}if(tun.end&&traveled>tun.end&&play){leaveTunnel();return;}}
  archG.position.z=traveled-(tun.in?tun.end:tun.d);}
 /* boss */
-const satWait=()=>season===3&&!bossK&&timeLeft()>BOSS_OUT+8+SAT?SAT:0;
+// partie commencée en hiver : le satellite seul, sinon il n'y a plus de place pour un monde caché
+const satWait=()=>season===3&&!first&&!bossK&&timeLeft()>BOSS_OUT+8+SAT?SAT:0;
 function startBoss(mini=false){const n=mini?4:season===3&&!satWait()?5:season,h=mini?3:[4,5,5,6,3,5][n],name=BOSSES[n][0],o=new THREE.Group();o.add(mk(bossG[n],M.obj,1));const orb=new THREE.Group();for(let i=0;i<8;i++){const b=mk(OB.virus,M.obj);b.scale.setScalar(.5);b.position.set(Math.cos(i*.785)*1.7,0,Math.sin(i*.785)*1.7);orb.add(b);}o.add(orb);o.scale.setScalar(mini?1.5:2.2);scene.add(o);
  const id=mini?'mini':Math.floor(T/YEAR)+''+season+(n===5?'s':'');boss={mini,sat:n===5,end:BOSS_OUT+(mini?0:satWait()),name,o,orb,hp:h,max:h,x:0,tx:0,z:-90,atk:2.2,key:mini?1.5:3,hurt:0,shots:[],t:0,out:0,last:'',plan:[],n:1,lane:-1,mad:false,rA:rngFor('boss'+id),rK:rngFor('key'+id),rD:rngFor('dodge'+id),dodges:0,dodged:false,dash:0};if(mini)miniDone=true;else{bossK++;bossDone=season<3||n===5;}$('bossN').textContent=tr('Boss : {b}',{b:name});$('boss').classList.add('on');bossBar();say(tr('{s} !',{s:name}),tr(n===5?'Il lâche des drones-virus ! Attrape les clés':'Attrape les clés pour le déchiffrer'),2.6);tone(110,.8,'sawtooth',.25,55);buzz([80,60,80]);}
 function bossBar(){$('bossB').style.width=boss.hp/boss.max*100+'%';}
