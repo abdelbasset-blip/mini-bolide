@@ -403,6 +403,26 @@ with sync_playwright() as p:
       window.fetch=async(u,o)=>{ const fn=u.split('/').pop(); sent.push([fn,JSON.parse(o.body).p_name]); return new Response(fn.startsWith('top')?'[]':'null'); };
       end(); const o={first:vis(),silent:sent.filter(q=>q[0]==='submit_score').length}; $('oNick').value='Lina'; $('oSend').click(); await w(); await w(); o.sent=sent.find(q=>q[0]==='submit_score'); o.board=$('board').checkVisibility()&&$('bTab').children[1].getAttribute('aria-pressed'); $('bBack').click(); end(); o.again=vis(); return o; }""")
     check("scores: the end of a run asks for a name once, then shows everyone", op == {"first": True, "silent": 0, "sent": ["submit_score", "Lina"], "board": "true", "again": False}, op); d.context.close()
+    # car upgrades: bought once per level, kept, real effect in a solo run, none in the daily challenge; in a friends race the room's creator decides
+    g = device(cars="0,2", bank="1000", skins="u211,u423")
+    up = g.evaluate("""async()=>{ __mb.manual(); const $=i=>document.getElementById(i), o={}, row=k=>$('upSel').children[k], b=k=>row(k).querySelector('button'), on=()=>[0,1,2].map(k=>row(k).querySelectorAll('.on').length).join('');
+      const speed=()=>{ __mb.startRun(); for(let i=0;i<1200;i++){ __mb.give(3); for(const t of __mb.things) if(t.type!=='deco') t.done=true; __mb.update(1/60); } const v=__mb.s.speed; $('pauseB').click(); $('quit').click(); return v; };
+      const v0=speed(); $('gar').click(); $('gTab').children[3].click(); o.see=[$('upSel').checkVisibility(),on()]; b(0).click(); o.one=[on(),localStorage.getItem('mb2_bank')]; b(0).click(); b(0).click(); o.max=[on(),b(0).disabled]; o.saved=localStorage.getItem('mb2_skins');
+      $('gNext').click(); o.other=[on(),b(0).disabled]; $('gNext').click(); o.tank=on(); $('gPrev').click(); $('gPrev').click(); $('gBack').click();
+      o.faster=+(speed()/v0).toFixed(3); __mb.startRun(); o.solo=__mb.up; $('pauseB').click(); $('quit').click(); __mb.startDaily(); o.daily=__mb.up; $('pauseB').click(); $('quit').click(); return o; }""")
+    g.evaluate("localStorage.setItem('mb2_car','2'); localStorage.setItem('mb2_skins','u213,u223')"); g.reload(); g.wait_for_function(ready)
+    up["tank"] = [up["tank"], g.evaluate("""()=>{ __mb.manual(); const t=()=>{ let i=0; __mb.move(1); while(__mb.s.x<1.4&&i++<200) __mb.update(1/60); const n=i; __mb.move(-1); for(i=0;i<60;i++) __mb.update(1/60); return n; }; document.querySelectorAll('#seaSel button')[3].click(); __mb.startRun(); const sh=!document.getElementById('pShield').hidden; const a=t(); return [__mb.up,sh,a<18]; }""")]
+    RACE_UP = """async u=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[]; __mb.manual();
+      window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async m=>{ if(m.payload.s&&m.payload.s.go) window.go=m.payload.s.go; }}; chs.push(h); return c; }})};
+      $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300); const T=n=>{for(let i=0;i<n;i++)__mb.update(1/60)}, get=()=>chs[chs.length-1].s({payload:{p:'zzz',s:{n:'x',c:0,k:6,r:true,d:0}}}); get(); T(30);
+      const o={first:$('sUp').children[0].getAttribute('aria-pressed'),mine:!$('sUp').children[1].disabled}; if(u) $('sUp').children[1].click(); T(30); $('sReady').click(); await w(50); T(30); o.up=[__mb.race.up,__mb.up]; o.now=__mb.s.state; $('rQuit').click(); return o; }"""
+    up["race"] = []
+    for u in (False, True):
+        g.reload(); g.wait_for_function(ready); up["race"].append(g.evaluate(RACE_UP, u))
+    g.context.close()
+    check("upgrades: bought level by level, kept, not for a car you do not own", up["see"] == [True, "000"] and up["one"] == ["100", "900"] and up["max"] == ["300", True] and "u003" in up["saved"] and up["other"] == ["000", True] and up["tank"][0] == "010", up)
+    check("upgrades: faster in a solo run, nothing in the daily challenge", up["faster"] == 1.03 and up["solo"] == [3, 0, 0] and up["daily"] == [0, 0, 0] and up["tank"][1] == [[0, 3, 3], True, True], up)
+    check("upgrades: a friends race is equal unless the room's creator changes it", [q["up"] for q in up["race"]] == [[False, [0, 0, 0]], [True, [0, 3, 3]]] and up["race"][0]["first"] == "true" and up["race"][0]["mine"], up["race"])
     # two phones in one race, each 0.2 s behind the other: cars never go through each other, a hit never costs speed
     duo = []
     for i in (0, 1):
