@@ -84,6 +84,17 @@ with sync_playwright() as p:
     check("oncoming viruses: red lane well ahead, hit at 30 and 60 images/s, avoidable late", all(q["hit"] and q["warn"] > 1.5 for q in o["stay"]) and not any(q["hit"] for q in o["late"]+[o["early"]]), o)
     check("near miss: pays only for a last-moment dodge", all(q["near"] == 1 for q in o["late"]) and o["early"]["near"] == 0 and all(q["near"] == 0 for q in o["stay"]), o)
 
+    # people crossing: they wait, cross and stop well ahead; never run over; politeness pays
+    k = pg.evaluate("""()=>{ const M=__mb, o={}; H.start(0); for(let i=0;i<60;i++) H.step();
+      const run=(w,l,to,opt={})=>{ for(const t of M.things) if(t.type!=='deco') t.done=true; while(M.s.lane!==to) M.move(to-M.s.lane); for(let i=0;i<200;i++) H.step();
+        const d=M.s.traveled+90; M.fn.addWalker(d,w,w%2?-1:1,l); const v=M.things[M.things.length-1], t0=M.s.tickets, n0=M.near; let stop=null, lives=3, min=9, top=0; if(opt.turbo){ M.charge(); }
+        while(M.s.traveled<d+4){ M.give(3); for(const t of M.things) if(t!==v&&t.type!=='deco') t.done=true; const ttc=(d-M.s.traveled)/M.s.speed; if(opt.turbo&&ttc<1) M.turbo(); if(opt.late&&ttc<.3){ opt.late=0; M.move(to?-1:1); }
+          M.update(1/60); lives=Math.min(lives,M.s.lives); if(stop===null&&Math.abs(v.x-(l-1)*1.6)<.02) stop=+((d-M.s.traveled)/M.s.speed).toFixed(2); top=Math.max(top,v.who.position.y); }
+        return {lives,flew:!!v.fly,away:Math.abs(v.x)>2.5,pay:M.s.tickets-t0,near:M.near-n0,stop}; };
+      o.polite=[0,1,2,3].map(w=>run(w,2,0)); o.hit=run(0,1,1); H.start(0); for(let i=0;i<60;i++) H.step(); o.turbo=run(1,1,1,{turbo:1}); o.late=run(2,1,1,{late:1}); $=i=>document.getElementById(i); $('pauseB').click(); $('quit').click(); return o; }""")
+    check("people crossing: stop 0.6 s ahead at least, letting them pass gives 2 tickets", all(q["lives"] == 3 and q["pay"] == 2 and q["stop"] and q["stop"] > .6 for q in k["polite"]), k)
+    check("people crossing: never run over, a disk lost, no reward for a close call", k["hit"]["lives"] == 2 and k["hit"]["away"] and k["hit"]["pay"] == 0 and k["turbo"]["lives"] == 3 and k["turbo"]["away"] and k["turbo"]["pay"] == 0 and k["late"]["near"] == 0 and not any(q["flew"] for q in k["polite"]+[k["hit"], k["turbo"]]), k)
+
     gaps, worst = [], 0
     for _ in range(3):
         pg.evaluate("H.start(3)"); bombs = pg.evaluate("H.boss()")
@@ -367,7 +378,7 @@ with sync_playwright() as p:
     check("garage: reminder to save it with a code, shown once", tip == [True, True, True, False, False], tip); d.context.close()
     # friends race with a fake realtime channel, right after a solo game over (0 disks left)
     m = pg.evaluate("""async()=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), chs=[];
-      window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
+      window.chs=chs; window.supabase={createClient:()=>({removeChannel:async()=>{},channel(){ const h={}, c={on(_,f,cb){h[f.event]=cb;return c},subscribe(cb){setTimeout(()=>cb('SUBSCRIBED'),0);return c},send:async()=>{}}; chs.push(h); return c; }})};
       H.start(0); __mb.give(0); $('pauseB').click(); $('quit').click();
       $('ami').click(); await w(300); $('sNick').value='me'; $('sNew').click(); await w(300);
       const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:6,t:2,r:true,d:0,...x}}});
@@ -393,6 +404,13 @@ with sync_playwright() as p:
     check("race: slipstream, warning from behind, turbo on demand, map and speed shown", m["y"] == {"calm": False, "draft": True, "warn": [True, False], "empty": False, "turbo": [0, True, True, 0], "hud": [False, False, False, True]}, m["y"])
     af = pg.evaluate("after()"); check("race: evening points and the length chosen by the room's creator", af["e"] == {"first": 10, "second": 7, "mine": ["true", False], "next": [1200, 7]}, af["e"])
     check("race: the result is sent once and shows in the races ranking", af["n"] == 1 and af["race"] == "g1" and af["ms"] and af["keys"] == "p_id,p_len,p_ms,p_name,p_race" and af["left"] == "" and "98.8" in af["row"] and af["row"].endswith("3") and af["send"] is False, af)
+    # a race shows the same people and viruses to everyone, whatever the phone's speed or the car's hits
+    rs = [pg.evaluate("""async([fps,hits])=>{ const $=i=>document.getElementById(i), w=ms=>new Promise(r=>setTimeout(r,ms)), seen=new Set(), out=[]; $('ami').click(); await w(300); $('sNew').click(); await w(300);
+      const send=x=>chs[chs.length-1].s({payload:{p:'0',s:{n:'x',c:0,k:0,t:0,r:true,d:0,...x}}}); send({}); $('sReady').click(); await w(50); send({go:{id:'h'+fps,seed:1234567,l:2}}); let i=0;
+      while(__mb.s.state!=='over'&&i++<16000){ __mb.update(1/fps); for(const t of __mb.things) if(!seen.has(t)&&t.type!=='deco'&&t.type!=='ticket'){ seen.add(t); out.push([t.type,t.kind||t.k,Math.round(t.d*10),t.mid??(t.who?t.w+'/'+t.side+'/'+t.l:t.x),t.on?t.on.toFixed(3):''].join(' ')); if(!hits) t.done=t.type==='block'||t.type==='gap'; } }
+      const o={end:__mb.s.state,out}; $('rQuit').click(); await w(50); return o; }""", a) for a in ([60, False], [30, True])]
+    ra, rb = (q["out"] for q in rs); cnt = [sum(" walker " in x for x in ra), sum(x[-1] != " " for x in ra)]
+    check("race: same people and oncoming viruses for everyone", ra == rb and len(ra) > 60 and min(cnt) >= 2 and rs[0]["end"] == rs[1]["end"] == "over", [len(ra), len(rb), cnt, [z for z in zip(ra, rb) if z[0] != z[1]][:3]])
     check("a friend's skin shows in the race", m["ghost"] == 1 and m["gold"] and m["stars"], m)
     check("no script errors", not errs, errs[:2])
     b.close()
