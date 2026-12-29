@@ -20,3 +20,4 @@ jobs:
       - run: pip install playwright==1.66.1
       # uses the Google Chrome already installed on the runner
       - run: python -u tests/test_difficulty.py
+      - run: python -u tests/test_feel.py
