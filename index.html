@@ -59,7 +59,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #mission.done{background:#59d98a}
 #boost{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);font:400 28px 'Lilita One',Lalezar,sans-serif;color:#7df3ff;text-shadow:0 2px 0 #034a63,0 0 18px rgba(80,220,255,.9);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #boost.on{opacity:1}
-#nitro{position:fixed;right:16px;bottom:max(22px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;padding:7px;pointer-events:none;background:conic-gradient(#38e1ff calc(var(--p,0)*1%),rgba(24,16,20,.55) 0)}
+#nitro{position:fixed;right:24px;bottom:max(22px,env(safe-area-inset-bottom),14vh);width:76px;height:76px;border-radius:50%;padding:7px;pointer-events:none;background:conic-gradient(#38e1ff calc(var(--p,0)*1%),rgba(24,16,20,.55) 0)}
 #nitro[hidden]{display:none}#nitro i{display:grid;place-items:center;height:100%;border-radius:50%;background:rgba(24,16,20,.8)}#nitro svg{width:36px;height:36px;fill:#8d8791}
 #nitro.on{animation:nitro .7s infinite alternate ease-in-out}#nitro.on i{background:#0a86c4}#nitro.on svg{fill:#fff36b}@keyframes nitro{to{transform:scale(1.12);box-shadow:0 0 26px #38e1ff}}
 #spd{position:fixed;left:16px;bottom:max(22px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;padding:6px;pointer-events:none;background:conic-gradient(from 225deg,#ffd23f calc(var(--p,0)*.75%),rgba(24,16,20,.55) 0)}
