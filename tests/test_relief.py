@@ -83,6 +83,21 @@ with sync_playwright() as p:
         run = "f=>{__mb.flat(f);F.start();F.mid();__mb.jump();const o=F.run(4,60,()=>[__mb.s.x,__mb.s.y,__mb.s.traveled]);__mb.flat(false);return o}"
         a, c = pg.evaluate(run, True), pg.evaluate(run, False); return a == c, f"{len(a)} steps compared"
     check("B relief changes nothing in position, jump or distance", rules)
+    def shape():
+        # the car alone on screen: its drawn area at the top of a jump, on the side of a half-pipe, against a flat road
+        js = r"""([flat,lane])=>{F.start(1);__mb.flat(flat);let n=0;while(__mb.s.traveled<165&&n++<5000)F.step();
+          while(__mb.s.lane!==lane)__mb.move(Math.sign(lane-__mb.s.lane));F.run(.5);__mb.jump();F.run(.3);
+          __mb.softLvl(4);__mb.post(false);const keep=new Set();let car=null;
+          __mb.scene.traverse(o=>{if(o.material===__mb.paint&&!car){car=o;while(car.parent!==__mb.scene)car=car.parent}});
+          const was=__mb.scene.children.map(o=>[o,o.visible]);for(const o of __mb.scene.children)if(!o.isLight&&o!==car)o.visible=false;
+          const g=__mb.renderer.getContext(),w=g.drawingBufferWidth,h=g.drawingBufferHeight,A=new Uint8Array(w*h*4),B=new Uint8Array(w*h*4);
+          const shot=b=>{__mb.draw();g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,b)};shot(A);car.visible=false;shot(B);for(const [o,v] of was)o.visible=v;
+          let k=0;for(let i=0;i<A.length;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])>12)k++;__mb.flat(false);return [k/(w*h),__mb.s.y,__mb.track(__mb.s.traveled).p]}"""
+        out = []
+        for lane in (0, 2):
+            f, c = pg.evaluate(js, [True, lane]), pg.evaluate(js, [False, lane]); out.append((c[0]/f[0], c[1], c[2], f[0]))
+        return all(.9 < o[0] < 1.15 and o[1] > .8 and o[2] > .9 for o in out), [r3(o) for o in out]
+    check("B the car keeps its shape when it jumps in a half-pipe", shape)
     def drawn():
         a = pg.evaluate("()=>{F.start();F.run(6);return __mb.fx.bend}")
         w = pg.evaluate("()=>{F.start(1);__mb.world(0);let n=0;while(!(__mb.tun&&__mb.tun.in)&&n++<6000){if(__mb.tun){const l=__mb.tun.l;while(__mb.s.lane!==l)__mb.move(Math.sign(l-__mb.s.lane))}F.step()}F.run(1);return [!!(__mb.tun&&__mb.tun.in),__mb.fx.bend]}")
