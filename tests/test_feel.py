@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = r"""
 window.F = {
-  start(sea=0){ localStorage.setItem('mb2_tuto','1'); document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); this.run(1.5); },
+  start(sea=0){ localStorage.setItem('mb2_tuto','1'); document.querySelectorAll('#seaSel button')[sea].click(); __mb.startRun(); __mb.manual(); __mb.flat&&__mb.flat(true); this.run(1.5); },
   step(fps=60){ __mb.give(3); for(const t of __mb.things) if(t.type!=='deco') t.done=true; __mb.update(1/fps); },
   run(sec,fps=60,read){ const out=[]; for(let i=0;i<Math.round(sec*fps);i++){ this.step(fps); if(read) out.push(read()); } return out; },
   mid(){ while(__mb.s.lane!==1) __mb.move(1-__mb.s.lane); this.run(1.5); },

@@ -21,3 +21,4 @@ jobs:
       # uses the Google Chrome already installed on the runner
       - run: python -u tests/test_difficulty.py
       - run: python -u tests/test_feel.py
+      - run: python -u tests/test_relief.py
