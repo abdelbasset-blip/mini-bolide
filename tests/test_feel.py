@@ -2,7 +2,7 @@
 Contract the game must expose, read only:
   __mb.rig = {heave, pitch, roll, steer, whip, cam:[x,y,z], camRoll, wheels:[y,y,y,y]}
              heave < 0: body pressed down on its springs, metres; angles in radians
-  __mb.fx  = {relief, dapple, blur}   what is really drawn at this quality level
+  __mb.fx  = {relief, dapple, blur, rays}   what is really drawn at this quality level
 Group A must pass before AND after the change: it protects the rules of the game.
 Group B fails until the feature exists."""
 import mimetypes, os, pathlib, re, shutil, sys
@@ -99,6 +99,14 @@ with sync_playwright() as p:
         return all("dapple" in v for v in q) and q[0]["dapple"] and q[0]["blur"] and not q[1]["blur"], q
     check("B leaf shadows and speed blur on strong phones, blur off on slow ones", fx)
 
+    def rays():
+        # same picture with and without the light shafts, in autumn: seen, but never strong enough to hide the road
+        q = pg.evaluate("""()=>{__mb.softLvl(0);F.start(2);F.run(6);__mb.post(false);const g=__mb.renderer.getContext(),w=g.drawingBufferWidth,h=g.drawingBufferHeight;
+          const shot=v=>{const b=new Uint8Array(w*h*4);__mb.rays(v);__mb.draw();g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,b);return b};const on=__mb.fx.rays,A=shot(true),B=shot(false);__mb.rays(true);
+          let seen=0,sum=0,n=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,d=Math.max(A[i]-B[i],A[i+1]-B[i+1],A[i+2]-B[i+2]);if(d>5)seen++;if(y<h*.55&&Math.abs(x/w-.5)<.25){sum+=d;n++}}
+          __mb.softLvl(4);F.run(.1);return [on>0,seen/(w*h),sum/n,__mb.fx.rays]}""")
+        return q[0] and .04 < q[1] < .6 and q[2] < 14 and q[3] == 0, q
+    check("B light shafts: seen, never dazzling on the road, off on slow phones", rays)
     check("A no JavaScript error", lambda: (not errs, errs[:2]))
     b.close()
 print(f"{sum(results)}/{len(results)}"); sys.exit(0 if all(results) else 1)
