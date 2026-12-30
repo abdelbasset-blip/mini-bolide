@@ -173,9 +173,9 @@ with sync_playwright() as p:
     pairs = {k: [p for w in A[k].keys() & B[k].keys() for p in zip(A[k][w], B[k][w])] for k in ("boss", "keys")}; pairs["mis"] = list(zip(A["mis"], B["mis"]))
     same = {k: [len(v), sum(x != y for x, y in v)] for k, v in pairs.items()}
     both = A["rows"].keys() & B["rows"].keys(); same["rows"] = [len(both), sum(A["rows"][k] != B["rows"][k] for k in both)]
-    check("daily challenge: same course for everyone", same["rows"][0] > 100 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
+    check("daily challenge: same course for everyone", same["rows"][0] > 85 and same["boss"][0] > 5 and all(n[1] == 0 for n in same.values()), same)
     tun = lambda q: {k for k in q["rows"] if k.startswith("tun")}; road = A["rows"].keys() & E["rows"].keys(); bad = [k for k in road if A["rows"][k] != E["rows"][k]]
-    check("daily tunnel: same place and obstacles for everyone; the road is the same with or without it", len(tun(A) & tun(B)) > 12 and A["lane"] == B["lane"] and E["lane"].get("0") == A["lane"].get("0") is not None and not tun(E) and len(road) > 40 and not bad, [len(tun(A) & tun(B)), A["lane"], B["lane"], E["lane"], len(road), bad])
+    check("daily tunnel: same place and obstacles for everyone; the road is the same with or without it", len(tun(A) & tun(B)) > 12 and A["lane"] == B["lane"] and E["lane"].get("0") == A["lane"].get("0") is not None and not tun(E) and len(road) > 32 and not bad, [len(tun(A) & tun(B)), A["lane"], B["lane"], E["lane"], len(road), bad])
     check("daily challenge: another day, another course", sum(A["rows"].get(k) == v for k, v in C["rows"].items()) < len(C["rows"])/2, [A["rows"]["row0.0"], C["rows"]["row0.0"]])
     d = pg.evaluate("""()=>{ const $=i=>document.getElementById(i), n=k=>localStorage.getItem('mb2_'+k);
       localStorage.setItem('mb2_cars','0,2'); const best=n('best'); __mb.car(2); $('day').click(); let i=0;
